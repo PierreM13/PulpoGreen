@@ -73,9 +73,12 @@
         <input id="plant-photo" type="file" accept="image/*">
       </label>
       <img id="plant-photo-preview" alt="Aperçu de la plante" hidden>
-      <p>Position : <strong id="plant-position">cliquez sur la carte ou utilisez ma position</strong></p>
+      <p>Position : <strong id="plant-position">Non définie (facultatif)</strong></p>
       <div class="dialog-actions">
-        <button id="btn-plant-my-position" type="button">Utiliser ma position</button>
+        <button id="btn-plant-my-position" type="button">Ma position (GPS)</button>
+        <button id="btn-plant-pick-map" type="button">Choisir sur la carte</button>
+      </div>
+      <div class="dialog-actions">
         <button type="button" data-close>Annuler</button>
         <button type="submit">Enregistrer</button>
       </div>

@@ -12,6 +12,7 @@ const state = {
   currentPlantId: null,
   pendingPlantPhoto: null,
   pendingWorkPhoto: null,
+  pickReturnToPlantDialog: false,
 };
 
 const map = L.map('map').setView([46.6, 2.4], 6);
@@ -93,6 +94,7 @@ function renderMap() {
     polygon.bindPopup(`<strong>${esc(zone.name)}</strong>`);
   }
   for (const plant of state.plants) {
+    if (plant.lat == null || plant.lng == null) continue;
     const marker = L.marker([plant.lat, plant.lng]).addTo(plantLayer);
     marker.bindPopup(`<strong>${esc(plant.name)}</strong>${plant.species ? `<br>${esc(plant.species)}` : ''}`);
     marker.on('click', () => showPlantDetail(plant.id));
@@ -123,7 +125,9 @@ function renderPlantList() {
       ${plant.photo ? `<img src="${plant.photo}" alt="">` : ''}
       <span><strong>${esc(plant.name)}</strong>${plant.species ? `<br><small>${esc(plant.species)}</small>` : ''}${zone ? `<br><small>Zone : ${esc(zone.name)}</small>` : ''}</span>`;
     li.addEventListener('click', () => {
-      map.setView([plant.lat, plant.lng], Math.max(map.getZoom(), 16));
+      if (plant.lat != null && plant.lng != null) {
+        map.setView([plant.lat, plant.lng], Math.max(map.getZoom(), 16));
+      }
       showPlantDetail(plant.id);
     });
     list.appendChild(li);
@@ -201,7 +205,7 @@ function showPlantDetail(plantId) {
     <h2>${esc(plant.name)}</h2>
     ${plant.species ? `<p><em>${esc(plant.species)}</em></p>` : ''}
     ${plant.photo ? `<img class="detail-photo" src="${plant.photo}" alt="Photo de ${esc(plant.name)}">` : ''}
-    <p><small>Position : ${plant.lat.toFixed(5)}, ${plant.lng.toFixed(5)}</small></p>
+    ${plant.lat != null && plant.lng != null ? `<p><small>Position : ${plant.lat.toFixed(5)}, ${plant.lng.toFixed(5)}</small></p>` : '<p><small>Position : non définie</small></p>'}
     ${zone ? `<p>Zone : <strong>${esc(zone.name)}</strong></p>` : ''}
     ${(plant.seasons || []).length > 0 ? `<p>Saisons : ${plant.seasons.map(esc).join(', ')}</p>` : ''}
     <div class="dialog-actions">
@@ -266,11 +270,16 @@ function openPlantDialog() {
   $('plant-photo-preview').hidden = true;
   state.pendingPlantPhoto = null;
   state.pickedPosition = null;
-  $('plant-position').textContent = 'cliquez sur la carte ou utilisez ma position';
+  $('plant-position').textContent = 'Non définie (facultatif)';
   $('plant-zone').innerHTML = '<option value="">Aucune zone</option>'
     + state.zones.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('');
-  setMode('plant', 'Cliquez sur la carte pour placer la plante');
-  $('plant-dialog').show();
+  $('plant-dialog').showModal();
+}
+
+function pickPlantPositionOnMap() {
+  state.pickReturnToPlantDialog = true;
+  $('plant-dialog').close();
+  setMode('plant', 'Tapez sur la carte pour positionner la plante');
 }
 
 function openWorkDialog() {
@@ -279,7 +288,7 @@ function openWorkDialog() {
   $('work-season').value = seasonOfDate($('work-date').value);
   $('work-photo-preview').hidden = true;
   state.pendingWorkPhoto = null;
-  $('work-dialog').show();
+  $('work-dialog').showModal();
 }
 
 function startPath() {
@@ -294,7 +303,7 @@ function finishPath() {
     return;
   }
   $('path-name').value = '';
-  $('path-dialog').show();
+  $('path-dialog').showModal();
   $('path-name').focus();
 }
 
@@ -310,7 +319,7 @@ function finishZone() {
     return;
   }
   $('zone-name').value = '';
-  $('zone-dialog').show();
+  $('zone-dialog').showModal();
   $('zone-name').focus();
 }
 
@@ -318,6 +327,7 @@ function cancelMode() {
   state.draftPath = [];
   state.draftZone = [];
   state.pickedPosition = null;
+  state.pickReturnToPlantDialog = false;
   draftLayer.clearLayers();
   setMode(null);
   for (const dialog of document.querySelectorAll('dialog[open]')) {
@@ -339,15 +349,14 @@ function locateMe(onPosition) {
 
 async function savePlant(event) {
   event.preventDefault();
-  const center = map.getCenter();
   const plant = {
     id: crypto.randomUUID(),
     name: $('plant-name').value.trim(),
     species: $('plant-species').value.trim(),
     zoneId: $('plant-zone').value || null,
     seasons: [...$('plant-form').querySelectorAll('input[name="plant-seasons"]:checked')].map((c) => c.value),
-    lat: state.pickedPosition ? state.pickedPosition[0] : center.lat,
-    lng: state.pickedPosition ? state.pickedPosition[1] : center.lng,
+    lat: state.pickedPosition ? state.pickedPosition[0] : null,
+    lng: state.pickedPosition ? state.pickedPosition[1] : null,
     photo: state.pendingPlantPhoto,
     createdAt: new Date().toISOString(),
   };
@@ -423,6 +432,8 @@ function bindEvents() {
     });
   });
 
+  $('btn-plant-pick-map').addEventListener('click', pickPlantPositionOnMap);
+
   $('btn-draw-zone').addEventListener('click', () => {
     if (state.mode === 'zone') finishZone();
     else startZone();
@@ -431,7 +442,15 @@ function bindEvents() {
     if (state.mode === 'path') finishPath();
     else startPath();
   });
-  $('btn-cancel-mode').addEventListener('click', cancelMode);
+  $('btn-cancel-mode').addEventListener('click', () => {
+    if (state.mode === 'plant' && state.pickReturnToPlantDialog) {
+      state.pickReturnToPlantDialog = false;
+      setMode(null);
+      $('plant-dialog').showModal();
+    } else {
+      cancelMode();
+    }
+  });
 
   $('plant-photo').addEventListener('change', async (event) => {
     const file = event.target.files[0];
@@ -466,7 +485,10 @@ function bindEvents() {
     const latlng = [event.latlng.lat, event.latlng.lng];
     if (state.mode === 'plant') {
       state.pickedPosition = latlng;
+      state.pickReturnToPlantDialog = false;
       $('plant-position').textContent = `${latlng[0].toFixed(5)}, ${latlng[1].toFixed(5)}`;
+      setMode(null);
+      $('plant-dialog').showModal();
     } else if (state.mode === 'path') {
       state.draftPath.push(latlng);
       draftLayer.clearLayers();
@@ -491,7 +513,7 @@ function bindEvents() {
   }
 
   $('plant-dialog').addEventListener('close', () => {
-    if (state.mode === 'plant') setMode(null);
+    if (state.mode === 'plant' && !state.pickReturnToPlantDialog) setMode(null);
   });
   $('zone-dialog').addEventListener('close', () => {
     if (state.mode === 'zone') cancelMode();
