@@ -16,6 +16,7 @@ const state = {
   pendingWorkPhoto: null,
   pickReturnToPlantDialog: false,
   drawReturnToList: false,
+  mapInitialized: false,
 };
 
 const map = L.map('map').setView([46.6, 2.4], 6);
@@ -31,6 +32,16 @@ const draftLayer = L.layerGroup().addTo(map);
 const meLayer = L.layerGroup().addTo(map);
 
 const $ = (id) => document.getElementById(id);
+
+const LAST_ZONE_KEY = 'pulpogreen:lastZoneId';
+
+function getLastZoneId() {
+  return localStorage.getItem(LAST_ZONE_KEY);
+}
+
+function setLastZoneId(id) {
+  localStorage.setItem(LAST_ZONE_KEY, id);
+}
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -79,6 +90,13 @@ function showView(view) {
   $('main-menu').hidden = true;
   if (view === 'map') {
     map.invalidateSize();
+    if (!state.mapInitialized) {
+      state.mapInitialized = true;
+      const zone = state.zones.find((z) => z.id === getLastZoneId());
+      if (zone) {
+        map.fitBounds(L.polygon(zone.points).getBounds(), { padding: [20, 20], maxZoom: 18 });
+      }
+    }
   }
 }
 
@@ -132,8 +150,9 @@ function renderZoneList() {
     const label = document.createElement('span');
     label.textContent = `${zone.name} — ${count} plante${count > 1 ? 's' : ''}`;
     label.addEventListener('click', () => {
+      setLastZoneId(zone.id);
       showView('map');
-      map.fitBounds(L.polygon(zone.points).getBounds());
+      map.fitBounds(L.polygon(zone.points).getBounds(), { padding: [20, 20], maxZoom: 18 });
     });
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -278,6 +297,7 @@ async function deletePlant(plant) {
 async function deleteZone(zone) {
   if (!confirm(`Supprimer la zone « ${zone.name} » ? Les plantes rattachées seront conservées sans zone.`)) return;
   await PulpoDB.remove('zones', zone.id);
+  if (getLastZoneId() === zone.id) localStorage.removeItem(LAST_ZONE_KEY);
   for (const plant of state.plants.filter((p) => p.zoneId === zone.id)) {
     plant.zoneId = null;
     await PulpoDB.put('plants', plant);
@@ -430,6 +450,7 @@ async function savePlant(event) {
     createdAt: existing ? existing.createdAt : new Date().toISOString(),
   };
   await PulpoDB.put('plants', plant);
+  if (plant.zoneId) setLastZoneId(plant.zoneId);
   state.editingPlantId = null;
   state.pickedPosition = null;
   cancelMode();
@@ -465,6 +486,7 @@ async function saveZone(event) {
     createdAt: new Date().toISOString(),
   };
   await PulpoDB.put('zones', zone);
+  setLastZoneId(zone.id);
   cancelMode();
   await loadData();
 }
