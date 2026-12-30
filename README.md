@@ -4,13 +4,12 @@ Webapp personnelle pour entretenir mon jardin.
 
 ## Fonctionnalités
 
-- **Plan de jardin interactif** : carte OpenStreetMap avec les plantes, les zones et les allées.
-- **Géo-localisation des plantes** : placer chaque plante sur la carte (clic ou position GPS).
-- **Zones du jardin** : dessiner des zones (potager, massifs...) et y rattacher les plantes.
-- **Chemins** : tracer les allées du jardin.
-- **Saisons** : renseigner les saisons des plantes (avec filtre par saison) et des entretiens (saison proposée automatiquement d'après la date).
-- **Photos** : illustrer chaque plante et chaque intervention (redimensionnées localement).
-- **Historique des travaux** : arrosage, taille, traitement, plantation, récolte... avec date, saison, note et photo.
+- **Vue liste par défaut** : zones avec nombre de plantes, plantes groupées par zone (repliables), groupe « Sans zone »
+- **Gestion des plantes** : ajout, modification, suppression, photos, saisons (avec filtre), position facultative (GPS ou choix sur la carte)
+- **Fiche plante** : informations, historique des travaux (type, date, saison, note, photo) et ajout d'entretien
+- **Carte du jardin** accessible via le menu ☰ : plantes géolocalisées, zones en polygones, allées
+- **Zones** : dessinées sur la carte, rattachement des plantes
+- **Chemins / allées** : traçables sur la carte
 
 ## Stack technique
 

@@ -10,21 +10,22 @@
 </head>
 <body>
   <header class="app-header">
+    <button id="btn-menu" type="button" class="burger" aria-label="Ouvrir le menu">☰</button>
     <h1>PulpoGreen</h1>
-    <div class="header-actions">
-      <button id="btn-geolocate" type="button" title="Centrer la carte sur ma position">Ma position</button>
-      <button id="btn-add-plant" type="button">Ajouter une plante</button>
-      <button id="btn-draw-zone" type="button">Définir une zone</button>
-      <button id="btn-draw-path" type="button">Tracer un chemin</button>
-      <button id="btn-cancel-mode" type="button" hidden>Annuler</button>
-    </div>
   </header>
+  <nav id="main-menu" hidden>
+    <button id="menu-list" type="button">Plantes &amp; zones</button>
+    <button id="menu-map" type="button">Carte du jardin</button>
+  </nav>
 
   <main class="app-main">
-    <aside id="sidebar">
-      <section id="plant-detail" hidden></section>
+    <div id="view-list" class="view">
       <section>
-        <h2>Plantes</h2>
+        <h2>Zones <button id="btn-add-zone" type="button" class="section-btn">＋ Nouvelle zone</button></h2>
+        <ul id="zone-list" class="item-list"></ul>
+      </section>
+      <section>
+        <h2>Plantes <button id="btn-add-plant" type="button" class="section-btn">＋ Ajouter</button></h2>
         <select id="filter-season">
           <option value="">Toutes les saisons</option>
           <option value="Printemps">Printemps</option>
@@ -32,25 +33,30 @@
           <option value="Automne">Automne</option>
           <option value="Hiver">Hiver</option>
         </select>
-        <ul id="plant-list" class="item-list"></ul>
+        <div id="plant-groups"></div>
       </section>
       <section>
-        <h2>Zones</h2>
-        <ul id="zone-list" class="item-list"></ul>
-      </section>
-      <section>
-        <h2>Chemins</h2>
+        <h2>Chemins <button id="btn-add-path" type="button" class="section-btn">＋ Tracer</button></h2>
         <ul id="path-list" class="item-list"></ul>
       </section>
-    </aside>
-    <div id="map"></div>
+    </div>
+    <div id="view-map" class="view" hidden>
+      <div id="map-toolbar">
+        <button id="btn-geolocate" type="button">Ma position</button>
+      </div>
+      <div id="map"></div>
+    </div>
   </main>
 
-  <p id="mode-hint" class="mode-hint" hidden></p>
+  <p id="mode-hint" class="mode-hint" hidden>
+    <span id="mode-hint-text"></span>
+    <button id="btn-finish-draw" type="button" hidden>Enregistrer</button>
+    <button id="btn-cancel-mode" type="button">Annuler</button>
+  </p>
 
   <dialog id="plant-dialog">
     <form id="plant-form">
-      <h2>Nouvelle plante</h2>
+      <h2 id="plant-dialog-title">Nouvelle plante</h2>
       <label>Nom
         <input id="plant-name" name="name" type="text" required>
       </label>
@@ -59,7 +65,7 @@
       </label>
       <label>Zone
         <select id="plant-zone">
-          <option value="">Aucune zone</option>
+          <option value="">Sans zone</option>
         </select>
       </label>
       <fieldset id="plant-seasons">
@@ -73,6 +79,7 @@
         <input id="plant-photo" type="file" accept="image/*">
       </label>
       <img id="plant-photo-preview" alt="Aperçu de la plante" hidden>
+      <button id="btn-remove-plant-photo" type="button" hidden>Retirer la photo</button>
       <p>Position : <strong id="plant-position">Non définie (facultatif)</strong></p>
       <div class="dialog-actions">
         <button id="btn-plant-my-position" type="button">Ma position (GPS)</button>
@@ -83,6 +90,10 @@
         <button type="submit">Enregistrer</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="plant-detail-dialog">
+    <div id="plant-detail-content"></div>
   </dialog>
 
   <dialog id="work-dialog">
