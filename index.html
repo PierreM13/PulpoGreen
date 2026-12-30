@@ -16,18 +16,18 @@
     <h1>PulpoGreen</h1>
   </header>
   <nav id="main-menu" hidden>
-    <button id="menu-list" type="button">Plantes &amp; zones</button>
+    <button id="menu-plants" type="button">Plantes</button>
+    <button id="menu-manage" type="button">Zones &amp; chemins</button>
     <button id="menu-map" type="button">Carte du jardin</button>
   </nav>
 
   <main class="app-main">
-    <div id="view-list" class="view">
-      <section>
-        <h2>Zones <button id="btn-add-zone" type="button" class="section-btn">＋ Nouvelle zone</button></h2>
-        <ul id="zone-list" class="item-list"></ul>
-      </section>
+    <div id="view-plants" class="view page">
       <section>
         <h2>Plantes <button id="btn-add-plant" type="button" class="section-btn">＋ Ajouter</button></h2>
+        <select id="filter-zone">
+          <option value="">Toutes les zones</option>
+        </select>
         <select id="filter-season">
           <option value="">Toutes les saisons</option>
           <option value="Printemps">Printemps</option>
@@ -35,7 +35,13 @@
           <option value="Automne">Automne</option>
           <option value="Hiver">Hiver</option>
         </select>
-        <div id="plant-groups"></div>
+        <ul id="plant-list" class="item-list"></ul>
+      </section>
+    </div>
+    <div id="view-manage" class="view page" hidden>
+      <section>
+        <h2>Zones <button id="btn-add-zone" type="button" class="section-btn">＋ Nouvelle zone</button></h2>
+        <ul id="zone-list" class="item-list"></ul>
       </section>
       <section>
         <h2>Chemins <button id="btn-add-path" type="button" class="section-btn">＋ Tracer</button></h2>
