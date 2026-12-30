@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-labelledby="titre">
+  <title id="titre">PulpoGreen — pieuvre jardinière</title>
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#2d5a27" stroke-width="16">
+      <path d="M62 128 C45 138 32 152 36 166 C39 177 54 179 58 169 C61 161 52 156 47 162"/>
+      <path d="M80 135 C70 150 62 165 68 176 C73 185 87 183 88 172 C89 164 79 162 76 169"/>
+      <path d="M100 138 C100 155 96 170 100 180 C104 188 116 186 116 176 C116 169 107 168 105 174"/>
+      <path d="M120 135 C130 150 138 165 132 176 C127 185 113 183 112 172 C111 164 121 162 124 169"/>
+      <path d="M138 128 C155 138 168 152 164 166 C161 177 146 179 142 169 C139 161 148 156 153 162"/>
+    </g>
+    <g stroke="#8bc34a" stroke-width="10">
+      <path d="M62 128 C45 138 32 152 36 166 C39 177 54 179 58 169 C61 161 52 156 47 162"/>
+      <path d="M80 135 C70 150 62 165 68 176 C73 185 87 183 88 172 C89 164 79 162 76 169"/>
+      <path d="M100 138 C100 155 96 170 100 180 C104 188 116 186 116 176 C116 169 107 168 105 174"/>
+      <path d="M120 135 C130 150 138 165 132 176 C127 185 113 183 112 172 C111 164 121 162 124 169"/>
+      <path d="M138 128 C155 138 168 152 164 166 C161 177 146 179 142 169 C139 161 148 156 153 162"/>
+    </g>
+  </g>
+  <path d="M100 22 C62 22 46 55 48 92 C49 118 66 136 100 136 C134 136 151 118 152 92 C154 55 138 22 100 22 Z"
+        fill="#8bc34a" stroke="#2d5a27" stroke-width="3"/>
+  <g stroke="#24301f" stroke-width="2" stroke-linecap="round">
+    <path d="M77 79 L73 73"/>
+    <path d="M83 77 L82 71"/>
+    <path d="M123 79 L127 73"/>
+    <path d="M117 77 L118 71"/>
+  </g>
+  <ellipse cx="82" cy="89" rx="5" ry="7" fill="#24301f"/>
+  <ellipse cx="118" cy="89" rx="5" ry="7" fill="#24301f"/>
+  <circle cx="80.5" cy="86.5" r="1.6" fill="#ffffff"/>
+  <circle cx="116.5" cy="86.5" r="1.6" fill="#ffffff"/>
+  <circle cx="66" cy="101" r="6" fill="#f6a5b8"/>
+  <circle cx="134" cy="101" r="6" fill="#f6a5b8"/>
+  <path d="M87 103 Q100 117 113 103" fill="none" stroke="#24301f" stroke-width="3" stroke-linecap="round"/>
+  <path d="M68 34 C68 8 132 8 132 34 Z" fill="#4a7c3f" stroke="#2d5a27" stroke-width="3"/>
+  <path d="M69 26 L131 26 L131.5 32 L68.5 32 Z" fill="#f5f0e1"/>
+  <ellipse cx="100" cy="40" rx="46" ry="8" fill="#4a7c3f" stroke="#2d5a27" stroke-width="3"/>
+  <path d="M124 22 C132 18 140 15 146 13" fill="none" stroke="#2d5a27" stroke-width="2.5" stroke-linecap="round"/>
+  <g fill="#ffffff" stroke="#2d5a27" stroke-width="1.2">
+    <circle cx="150" cy="6" r="3.2"/>
+    <circle cx="156" cy="10" r="3.2"/>
+    <circle cx="154" cy="17" r="3.2"/>
+    <circle cx="146" cy="17" r="3.2"/>
+    <circle cx="144" cy="10" r="3.2"/>
+  </g>
+  <circle cx="150" cy="12" r="3" fill="#ffd54f" stroke="#2d5a27" stroke-width="1.2"/>
+</svg>

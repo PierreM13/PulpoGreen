@@ -49,6 +49,11 @@ body {
   background: rgba(255, 255, 255, 0.3);
 }
 
+.logo {
+  width: 34px;
+  height: 34px;
+}
+
 #main-menu {
   position: absolute;
   top: 48px;
