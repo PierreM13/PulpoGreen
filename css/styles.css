@@ -1,0 +1,252 @@
+:root {
+  --green-dark: #2d5a27;
+  --green: #4a7c3f;
+  --green-light: #e7f0e4;
+  --text: #24301f;
+  --border: #cfdcc9;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  background: var(--green-dark);
+  color: #fff;
+}
+
+.app-header h1 {
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--green-light);
+  color: var(--text);
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+button:hover {
+  background: #d5e5cf;
+}
+
+.app-header button {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #fff;
+}
+
+.app-header button:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.app-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+#sidebar {
+  width: 340px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  padding: 0.8rem;
+  background: #fbfdf9;
+}
+
+#sidebar h2 {
+  font-size: 1rem;
+  color: var(--green-dark);
+  margin: 1rem 0 0.4rem;
+}
+
+#map {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 0.4rem;
+  background: #fff;
+  cursor: pointer;
+}
+
+.item-list li:hover {
+  background: var(--green-light);
+}
+
+.item-list img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.item-list .item-actions {
+  margin-left: auto;
+}
+
+#plant-detail {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.8rem;
+  background: #fff;
+}
+
+#plant-detail img.detail-photo {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+#plant-detail .work-item {
+  border-top: 1px solid var(--border);
+  padding: 0.5rem 0;
+  cursor: default;
+}
+
+#plant-detail .work-item img {
+  max-width: 120px;
+  border-radius: 4px;
+  display: block;
+  margin-top: 0.3rem;
+}
+
+.mode-hint {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--green-dark);
+  color: #fff;
+  padding: 0.5rem 1rem;
+  border-radius: 20px;
+  margin: 0;
+  z-index: 1000;
+}
+
+dialog {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  max-width: 90vw;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 280px;
+}
+
+dialog h2 {
+  margin: 0;
+  color: var(--green-dark);
+}
+
+dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.9rem;
+}
+
+dialog input,
+dialog select,
+dialog textarea {
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+dialog img {
+  max-width: 160px;
+  border-radius: 6px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.danger {
+  color: #a33232;
+}
+
+#filter-season {
+  width: 100%;
+  padding: 0.4rem;
+  margin-bottom: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  background: #fff;
+}
+
+#plant-seasons {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+#plant-seasons label {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+@media (max-width: 700px) {
+  .app-main {
+    flex-direction: column-reverse;
+  }
+
+  #sidebar {
+    width: 100%;
+    max-height: 45%;
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+}
