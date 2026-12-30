@@ -101,17 +101,17 @@ button:hover {
   flex-direction: column;
 }
 
-#view-list {
+.page {
   flex: 1;
   overflow-y: auto;
   padding: 0.8rem;
 }
 
-#view-list section {
+.page section {
   margin-bottom: 1.2rem;
 }
 
-#view-list h2 {
+.page h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -176,18 +176,8 @@ button:hover {
   cursor: pointer;
 }
 
-#plant-groups details {
-  margin-bottom: 0.4rem;
-}
-
-#plant-groups summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--green-dark);
-  padding: 0.4rem 0;
-}
-
-#filter-season {
+#filter-season,
+#filter-zone {
   width: 100%;
   padding: 0.4rem;
   margin-bottom: 0.4rem;
