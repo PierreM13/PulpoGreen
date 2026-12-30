@@ -5,14 +5,17 @@ const state = {
   works: [],
   paths: [],
   zones: [],
+  view: 'list',
   mode: null,
   pickedPosition: null,
   draftPath: [],
   draftZone: [],
   currentPlantId: null,
+  editingPlantId: null,
   pendingPlantPhoto: null,
   pendingWorkPhoto: null,
   pickReturnToPlantDialog: false,
+  drawReturnToList: false,
 };
 
 const map = L.map('map').setView([46.6, 2.4], 6);
@@ -69,14 +72,23 @@ function readPhoto(file) {
   });
 }
 
+function showView(view) {
+  state.view = view;
+  $('view-list').hidden = view !== 'list';
+  $('view-map').hidden = view !== 'map';
+  $('main-menu').hidden = true;
+  if (view === 'map') {
+    map.invalidateSize();
+  }
+}
+
 function setMode(mode, hint) {
   state.mode = mode;
   $('btn-cancel-mode').hidden = !mode;
-  $('btn-draw-path').textContent = mode === 'path' ? 'Enregistrer le chemin' : 'Tracer un chemin';
-  $('btn-draw-zone').textContent = mode === 'zone' ? 'Enregistrer la zone' : 'Définir une zone';
+  $('btn-finish-draw').hidden = !(mode === 'path' || mode === 'zone');
   const hintEl = $('mode-hint');
   hintEl.hidden = !hint;
-  hintEl.textContent = hint || '';
+  $('mode-hint-text').textContent = hint || '';
   map.getContainer().style.cursor = mode ? 'crosshair' : '';
 }
 
@@ -97,40 +109,11 @@ function renderMap() {
     if (plant.lat == null || plant.lng == null) continue;
     const marker = L.marker([plant.lat, plant.lng]).addTo(plantLayer);
     marker.bindPopup(`<strong>${esc(plant.name)}</strong>${plant.species ? `<br>${esc(plant.species)}` : ''}`);
-    marker.on('click', () => showPlantDetail(plant.id));
+    marker.on('click', () => openPlantDetail(plant.id));
   }
   for (const path of state.paths) {
     const line = L.polyline(path.points, { color: '#8a5a2b', weight: 4 }).addTo(pathLayer);
     line.bindPopup(esc(path.name));
-  }
-}
-
-function renderPlantList() {
-  const filter = $('filter-season').value;
-  const plants = filter
-    ? state.plants.filter((p) => (p.seasons || []).includes(filter))
-    : state.plants;
-  const list = $('plant-list');
-  list.innerHTML = '';
-  if (plants.length === 0) {
-    const li = document.createElement('li');
-    li.textContent = filter ? `Aucune plante en saison « ${filter} ».` : 'Aucune plante pour le moment.';
-    list.appendChild(li);
-    return;
-  }
-  for (const plant of plants) {
-    const zone = state.zones.find((z) => z.id === plant.zoneId);
-    const li = document.createElement('li');
-    li.innerHTML = `
-      ${plant.photo ? `<img src="${plant.photo}" alt="">` : ''}
-      <span><strong>${esc(plant.name)}</strong>${plant.species ? `<br><small>${esc(plant.species)}</small>` : ''}${zone ? `<br><small>Zone : ${esc(zone.name)}</small>` : ''}</span>`;
-    li.addEventListener('click', () => {
-      if (plant.lat != null && plant.lng != null) {
-        map.setView([plant.lat, plant.lng], Math.max(map.getZoom(), 16));
-      }
-      showPlantDetail(plant.id);
-    });
-    list.appendChild(li);
   }
 }
 
@@ -147,8 +130,9 @@ function renderZoneList() {
     const count = state.plants.filter((p) => p.zoneId === zone.id).length;
     const li = document.createElement('li');
     const label = document.createElement('span');
-    label.textContent = `${zone.name} (${count} plante${count > 1 ? 's' : ''})`;
+    label.textContent = `${zone.name} — ${count} plante${count > 1 ? 's' : ''}`;
     label.addEventListener('click', () => {
+      showView('map');
       map.fitBounds(L.polygon(zone.points).getBounds());
     });
     const remove = document.createElement('button');
@@ -158,6 +142,47 @@ function renderZoneList() {
     remove.addEventListener('click', () => deleteZone(zone));
     li.append(label, remove);
     list.appendChild(li);
+  }
+}
+
+function renderPlantGroups() {
+  const filter = $('filter-season').value;
+  const matches = (p) => !filter || (p.seasons || []).includes(filter);
+  const container = $('plant-groups');
+  container.innerHTML = '';
+  const groups = state.zones.map((zone) => ({
+    name: zone.name,
+    plants: state.plants.filter((p) => p.zoneId === zone.id && matches(p)),
+  }));
+  groups.push({
+    name: 'Sans zone',
+    plants: state.plants.filter((p) => !state.zones.some((z) => z.id === p.zoneId) && matches(p)),
+  });
+  let total = 0;
+  for (const group of groups) {
+    if (group.plants.length === 0) continue;
+    total += group.plants.length;
+    const details = document.createElement('details');
+    details.open = true;
+    const summary = document.createElement('summary');
+    summary.textContent = `${group.name} (${group.plants.length})`;
+    const ul = document.createElement('ul');
+    ul.className = 'item-list';
+    for (const plant of group.plants) {
+      const li = document.createElement('li');
+      li.innerHTML = `
+        ${plant.photo ? `<img src="${plant.photo}" alt="">` : ''}
+        <span><strong>${esc(plant.name)}</strong>${plant.species ? `<br><small>${esc(plant.species)}</small>` : ''}</span>`;
+      li.addEventListener('click', () => openPlantDetail(plant.id));
+      ul.appendChild(li);
+    }
+    details.append(summary, ul);
+    container.appendChild(details);
+  }
+  if (total === 0) {
+    const p = document.createElement('p');
+    p.textContent = filter ? `Aucune plante en saison « ${filter} ».` : 'Aucune plante pour le moment.';
+    container.appendChild(p);
   }
 }
 
@@ -175,6 +200,7 @@ function renderPathList() {
     const label = document.createElement('span');
     label.textContent = `${path.name} (${path.points.length} points)`;
     label.addEventListener('click', () => {
+      showView('map');
       map.fitBounds(L.polyline(path.points).getBounds());
     });
     const remove = document.createElement('button');
@@ -191,7 +217,7 @@ function renderPathList() {
   }
 }
 
-function showPlantDetail(plantId) {
+function openPlantDetail(plantId) {
   const plant = state.plants.find((p) => p.id === plantId);
   if (!plant) return;
   state.currentPlantId = plantId;
@@ -199,17 +225,17 @@ function showPlantDetail(plantId) {
   const works = state.works
     .filter((w) => w.plantId === plantId)
     .sort((a, b) => b.date.localeCompare(a.date));
-  const detail = $('plant-detail');
-  detail.innerHTML = `
-    <p><button type="button" id="detail-close">Fermer</button></p>
+  const content = $('plant-detail-content');
+  content.innerHTML = `
     <h2>${esc(plant.name)}</h2>
     ${plant.species ? `<p><em>${esc(plant.species)}</em></p>` : ''}
     ${plant.photo ? `<img class="detail-photo" src="${plant.photo}" alt="Photo de ${esc(plant.name)}">` : ''}
-    ${plant.lat != null && plant.lng != null ? `<p><small>Position : ${plant.lat.toFixed(5)}, ${plant.lng.toFixed(5)}</small></p>` : '<p><small>Position : non définie</small></p>'}
-    ${zone ? `<p>Zone : <strong>${esc(zone.name)}</strong></p>` : ''}
+    <p>${zone ? `Zone : <strong>${esc(zone.name)}</strong>` : 'Sans zone'}</p>
     ${(plant.seasons || []).length > 0 ? `<p>Saisons : ${plant.seasons.map(esc).join(', ')}</p>` : ''}
+    <p><small>Position : ${plant.lat != null && plant.lng != null ? `${plant.lat.toFixed(5)}, ${plant.lng.toFixed(5)}` : 'non définie'}</small></p>
     <div class="dialog-actions">
       <button type="button" id="detail-add-work">Ajouter un entretien</button>
+      <button type="button" id="detail-edit">Modifier</button>
       <button type="button" id="detail-delete" class="danger">Supprimer</button>
     </div>
     <h3>Historique des travaux</h3>
@@ -220,13 +246,20 @@ function showPlantDetail(plantId) {
           ${w.note ? `<br>${esc(w.note)}` : ''}
           ${w.photo ? `<img src="${w.photo}" alt="Photo : ${esc(w.type)}">` : ''}
         </div>`).join('')}
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="detail-close">Fermer</button>
     </div>`;
-  detail.hidden = false;
-  $('detail-close').addEventListener('click', () => {
-    detail.hidden = true;
-    state.currentPlantId = null;
+  $('plant-detail-dialog').showModal();
+  $('detail-close').addEventListener('click', () => $('plant-detail-dialog').close());
+  $('detail-add-work').addEventListener('click', () => {
+    $('plant-detail-dialog').close();
+    openWorkDialog();
   });
-  $('detail-add-work').addEventListener('click', openWorkDialog);
+  $('detail-edit').addEventListener('click', () => {
+    $('plant-detail-dialog').close();
+    openPlantDialog(plant);
+  });
   $('detail-delete').addEventListener('click', () => deletePlant(plant));
 }
 
@@ -237,10 +270,8 @@ async function deletePlant(plant) {
     await PulpoDB.remove('works', work.id);
   }
   await PulpoDB.remove('plants', plant.id);
-  if (state.currentPlantId === plant.id) {
-    $('plant-detail').hidden = true;
-    state.currentPlantId = null;
-  }
+  $('plant-detail-dialog').close();
+  state.currentPlantId = null;
   await loadData();
 }
 
@@ -260,25 +291,47 @@ async function loadData() {
   state.paths = await PulpoDB.getAll('paths');
   state.zones = await PulpoDB.getAll('zones');
   renderMap();
-  renderPlantList();
   renderZoneList();
+  renderPlantGroups();
   renderPathList();
 }
 
-function openPlantDialog() {
+function updatePlantPhotoPreview() {
+  const preview = $('plant-photo-preview');
+  preview.hidden = !state.pendingPlantPhoto;
+  if (state.pendingPlantPhoto) preview.src = state.pendingPlantPhoto;
+  $('btn-remove-plant-photo').hidden = !state.pendingPlantPhoto;
+}
+
+function updatePlantPositionLabel() {
+  $('plant-position').textContent = state.pickedPosition
+    ? `${state.pickedPosition[0].toFixed(5)}, ${state.pickedPosition[1].toFixed(5)}`
+    : 'Non définie (facultatif)';
+}
+
+function openPlantDialog(plant = null) {
   $('plant-form').reset();
-  $('plant-photo-preview').hidden = true;
-  state.pendingPlantPhoto = null;
-  state.pickedPosition = null;
-  $('plant-position').textContent = 'Non définie (facultatif)';
-  $('plant-zone').innerHTML = '<option value="">Aucune zone</option>'
+  state.editingPlantId = plant ? plant.id : null;
+  state.pendingPlantPhoto = plant && plant.photo ? plant.photo : null;
+  state.pickedPosition = plant && plant.lat != null && plant.lng != null ? [plant.lat, plant.lng] : null;
+  $('plant-dialog-title').textContent = plant ? 'Modifier la plante' : 'Nouvelle plante';
+  $('plant-name').value = plant ? plant.name : '';
+  $('plant-species').value = plant ? plant.species || '' : '';
+  $('plant-zone').innerHTML = '<option value="">Sans zone</option>'
     + state.zones.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('');
+  $('plant-zone').value = plant && plant.zoneId ? plant.zoneId : '';
+  for (const checkbox of $('plant-form').querySelectorAll('input[name="plant-seasons"]')) {
+    checkbox.checked = plant ? (plant.seasons || []).includes(checkbox.value) : false;
+  }
+  updatePlantPhotoPreview();
+  updatePlantPositionLabel();
   $('plant-dialog').showModal();
 }
 
 function pickPlantPositionOnMap() {
   state.pickReturnToPlantDialog = true;
   $('plant-dialog').close();
+  showView('map');
   setMode('plant', 'Tapez sur la carte pour positionner la plante');
 }
 
@@ -291,26 +344,25 @@ function openWorkDialog() {
   $('work-dialog').showModal();
 }
 
-function startPath() {
-  state.draftPath = [];
-  draftLayer.clearLayers();
-  setMode('path', 'Cliquez sur la carte pour ajouter des points, puis « Enregistrer le chemin »');
-}
-
-function finishPath() {
-  if (state.draftPath.length < 2) {
-    alert('Ajoutez au moins deux points sur la carte pour former un chemin.');
-    return;
-  }
-  $('path-name').value = '';
-  $('path-dialog').showModal();
-  $('path-name').focus();
-}
-
-function startZone() {
+function startZoneDraw() {
+  state.drawReturnToList = true;
   state.draftZone = [];
   draftLayer.clearLayers();
-  setMode('zone', 'Cliquez sur la carte pour définir les sommets, puis « Enregistrer la zone »');
+  showView('map');
+  setMode('zone', 'Tapez les sommets de la zone sur la carte, puis « Enregistrer »');
+}
+
+function startPathDraw() {
+  state.drawReturnToList = true;
+  state.draftPath = [];
+  draftLayer.clearLayers();
+  showView('map');
+  setMode('path', 'Tapez les points du chemin sur la carte, puis « Enregistrer »');
+}
+
+function finishDraw() {
+  if (state.mode === 'zone') finishZone();
+  else if (state.mode === 'path') finishPath();
 }
 
 function finishZone() {
@@ -323,6 +375,16 @@ function finishZone() {
   $('zone-name').focus();
 }
 
+function finishPath() {
+  if (state.draftPath.length < 2) {
+    alert('Ajoutez au moins deux points sur la carte pour former un chemin.');
+    return;
+  }
+  $('path-name').value = '';
+  $('path-dialog').showModal();
+  $('path-name').focus();
+}
+
 function cancelMode() {
   state.draftPath = [];
   state.draftZone = [];
@@ -332,6 +394,10 @@ function cancelMode() {
   setMode(null);
   for (const dialog of document.querySelectorAll('dialog[open]')) {
     dialog.close();
+  }
+  if (state.drawReturnToList) {
+    state.drawReturnToList = false;
+    showView('list');
   }
 }
 
@@ -349,8 +415,11 @@ function locateMe(onPosition) {
 
 async function savePlant(event) {
   event.preventDefault();
+  const existing = state.editingPlantId
+    ? state.plants.find((p) => p.id === state.editingPlantId)
+    : null;
   const plant = {
-    id: crypto.randomUUID(),
+    id: existing ? existing.id : crypto.randomUUID(),
     name: $('plant-name').value.trim(),
     species: $('plant-species').value.trim(),
     zoneId: $('plant-zone').value || null,
@@ -358,13 +427,14 @@ async function savePlant(event) {
     lat: state.pickedPosition ? state.pickedPosition[0] : null,
     lng: state.pickedPosition ? state.pickedPosition[1] : null,
     photo: state.pendingPlantPhoto,
-    createdAt: new Date().toISOString(),
+    createdAt: existing ? existing.createdAt : new Date().toISOString(),
   };
   await PulpoDB.put('plants', plant);
-  $('plant-dialog').close();
+  state.editingPlantId = null;
+  state.pickedPosition = null;
   cancelMode();
   await loadData();
-  showPlantDetail(plant.id);
+  openPlantDetail(plant.id);
 }
 
 async function saveWork(event) {
@@ -383,7 +453,7 @@ async function saveWork(event) {
   await PulpoDB.put('works', work);
   $('work-dialog').close();
   await loadData();
-  showPlantDetail(state.currentPlantId);
+  openPlantDetail(state.currentPlantId);
 }
 
 async function saveZone(event) {
@@ -395,7 +465,6 @@ async function saveZone(event) {
     createdAt: new Date().toISOString(),
   };
   await PulpoDB.put('zones', zone);
-  $('zone-dialog').close();
   cancelMode();
   await loadData();
 }
@@ -409,12 +478,33 @@ async function savePath(event) {
     createdAt: new Date().toISOString(),
   };
   await PulpoDB.put('paths', path);
-  $('path-dialog').close();
   cancelMode();
   await loadData();
 }
 
 function bindEvents() {
+  $('btn-menu').addEventListener('click', () => {
+    $('main-menu').hidden = !$('main-menu').hidden;
+  });
+  $('menu-list').addEventListener('click', () => showView('list'));
+  $('menu-map').addEventListener('click', () => showView('map'));
+
+  $('btn-add-plant').addEventListener('click', () => openPlantDialog());
+  $('btn-add-zone').addEventListener('click', startZoneDraw);
+  $('btn-add-path').addEventListener('click', startPathDraw);
+  $('btn-finish-draw').addEventListener('click', finishDraw);
+
+  $('btn-cancel-mode').addEventListener('click', () => {
+    if (state.mode === 'plant' && state.pickReturnToPlantDialog) {
+      state.pickReturnToPlantDialog = false;
+      setMode(null);
+      showView('list');
+      $('plant-dialog').showModal();
+    } else {
+      cancelMode();
+    }
+  });
+
   $('btn-geolocate').addEventListener('click', () => {
     locateMe(([lat, lng]) => {
       meLayer.clearLayers();
@@ -423,41 +513,25 @@ function bindEvents() {
     });
   });
 
-  $('btn-add-plant').addEventListener('click', openPlantDialog);
   $('btn-plant-my-position').addEventListener('click', () => {
     locateMe(([lat, lng]) => {
       state.pickedPosition = [lat, lng];
-      $('plant-position').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-      map.setView([lat, lng], 17);
+      updatePlantPositionLabel();
     });
   });
-
   $('btn-plant-pick-map').addEventListener('click', pickPlantPositionOnMap);
 
-  $('btn-draw-zone').addEventListener('click', () => {
-    if (state.mode === 'zone') finishZone();
-    else startZone();
-  });
-  $('btn-draw-path').addEventListener('click', () => {
-    if (state.mode === 'path') finishPath();
-    else startPath();
-  });
-  $('btn-cancel-mode').addEventListener('click', () => {
-    if (state.mode === 'plant' && state.pickReturnToPlantDialog) {
-      state.pickReturnToPlantDialog = false;
-      setMode(null);
-      $('plant-dialog').showModal();
-    } else {
-      cancelMode();
-    }
+  $('btn-remove-plant-photo').addEventListener('click', () => {
+    state.pendingPlantPhoto = null;
+    $('plant-photo').value = '';
+    updatePlantPhotoPreview();
   });
 
   $('plant-photo').addEventListener('change', async (event) => {
     const file = event.target.files[0];
     if (!file) return;
     state.pendingPlantPhoto = await readPhoto(file);
-    $('plant-photo-preview').src = state.pendingPlantPhoto;
-    $('plant-photo-preview').hidden = false;
+    updatePlantPhotoPreview();
   });
 
   $('work-photo').addEventListener('change', async (event) => {
@@ -474,7 +548,7 @@ function bindEvents() {
     }
   });
 
-  $('filter-season').addEventListener('change', renderPlantList);
+  $('filter-season').addEventListener('change', renderPlantGroups);
 
   $('plant-form').addEventListener('submit', savePlant);
   $('work-form').addEventListener('submit', saveWork);
@@ -486,8 +560,9 @@ function bindEvents() {
     if (state.mode === 'plant') {
       state.pickedPosition = latlng;
       state.pickReturnToPlantDialog = false;
-      $('plant-position').textContent = `${latlng[0].toFixed(5)}, ${latlng[1].toFixed(5)}`;
+      updatePlantPositionLabel();
       setMode(null);
+      showView('list');
       $('plant-dialog').showModal();
     } else if (state.mode === 'path') {
       state.draftPath.push(latlng);

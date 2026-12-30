@@ -10,6 +10,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, sans-serif;
@@ -22,9 +26,7 @@ body {
 .app-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.6rem;
   padding: 0.6rem 1rem;
   background: var(--green-dark);
   color: #fff;
@@ -35,10 +37,42 @@ body {
   margin: 0;
 }
 
-.header-actions {
+.burger {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #fff;
+  font-size: 1.2rem;
+  padding: 0.3rem 0.7rem;
+}
+
+.burger:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+#main-menu {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  z-index: 1200;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  min-width: 220px;
+}
+
+#main-menu button {
+  border: none;
+  border-radius: 0;
+  text-align: left;
+  padding: 0.8rem 1rem;
+  background: #fff;
+}
+
+#main-menu button:hover {
+  background: var(--green-light);
 }
 
 button {
@@ -55,39 +89,52 @@ button:hover {
   background: #d5e5cf;
 }
 
-.app-header button {
-  background: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.4);
-  color: #fff;
-}
-
-.app-header button:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
 .app-main {
   display: flex;
   flex: 1;
   min-height: 0;
+  flex-direction: column;
 }
 
-#sidebar {
-  width: 340px;
+#view-list {
+  flex: 1;
   overflow-y: auto;
-  border-right: 1px solid var(--border);
   padding: 0.8rem;
-  background: #fbfdf9;
 }
 
-#sidebar h2 {
+#view-list section {
+  margin-bottom: 1.2rem;
+}
+
+#view-list h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 1rem;
   color: var(--green-dark);
-  margin: 1rem 0 0.4rem;
+  margin: 0.4rem 0;
+}
+
+.section-btn {
+  font-size: 0.8rem;
+  padding: 0.3rem 0.6rem;
+}
+
+#view-map {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#map-toolbar {
+  padding: 0.5rem 0.8rem;
+  background: var(--green-light);
 }
 
 #map {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
 }
 
 .item-list {
@@ -121,33 +168,28 @@ button:hover {
 
 .item-list .item-actions {
   margin-left: auto;
+  cursor: pointer;
 }
 
-#plant-detail {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.8rem;
-  background: #fff;
+#plant-groups details {
+  margin-bottom: 0.4rem;
 }
 
-#plant-detail img.detail-photo {
+#plant-groups summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--green-dark);
+  padding: 0.4rem 0;
+}
+
+#filter-season {
   width: 100%;
-  max-height: 220px;
-  object-fit: cover;
+  padding: 0.4rem;
+  margin-bottom: 0.4rem;
+  border: 1px solid var(--border);
   border-radius: 6px;
-}
-
-#plant-detail .work-item {
-  border-top: 1px solid var(--border);
-  padding: 0.5rem 0;
-  cursor: default;
-}
-
-#plant-detail .work-item img {
-  max-width: 120px;
-  border-radius: 4px;
-  display: block;
-  margin-top: 0.3rem;
+  font: inherit;
+  background: #fff;
 }
 
 .mode-hint {
@@ -158,9 +200,13 @@ button:hover {
   background: var(--green-dark);
   color: #fff;
   padding: 0.5rem 1rem;
-  border-radius: 20px;
+  border-radius: 12px;
   margin: 0;
-  z-index: 1000;
+  z-index: 1300;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  max-width: 92vw;
 }
 
 dialog {
@@ -174,14 +220,16 @@ dialog::backdrop {
   background: rgba(0, 0, 0, 0.25);
 }
 
-dialog form {
+dialog form,
+#plant-detail-content {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
   min-width: 280px;
 }
 
-dialog h2 {
+dialog h2,
+dialog h3 {
   margin: 0;
   color: var(--green-dark);
 }
@@ -207,24 +255,32 @@ dialog img {
   border-radius: 6px;
 }
 
+#plant-detail-content img.detail-photo {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+}
+
+#plant-detail-content .work-item {
+  border-top: 1px solid var(--border);
+  padding: 0.5rem 0;
+}
+
+#plant-detail-content .work-item img {
+  max-width: 120px;
+  display: block;
+  margin-top: 0.3rem;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .danger {
   color: #a33232;
-}
-
-#filter-season {
-  width: 100%;
-  padding: 0.4rem;
-  margin-bottom: 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font: inherit;
-  background: #fff;
 }
 
 #plant-seasons {
@@ -236,17 +292,4 @@ dialog img {
   flex-direction: row;
   align-items: center;
   gap: 0.3rem;
-}
-
-@media (max-width: 700px) {
-  .app-main {
-    flex-direction: column-reverse;
-  }
-
-  #sidebar {
-    width: 100%;
-    max-height: 45%;
-    border-right: none;
-    border-top: 1px solid var(--border);
-  }
 }
