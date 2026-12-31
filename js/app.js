@@ -1,4 +1,27 @@
 const DEFAULT_OPTYPES = ['Arrosage', 'Taille', 'Binage', 'Bouillie bordelaise', 'Plantation', 'Récolte', 'Traitement', 'Autre'];
+const SEED_KEY = 'pulpogreen:seedV3';
+const MEDITERRANEAN_SPECIES = [
+  { name: 'Lavande', pictogram: 'assets/species/lavande.png' },
+  { name: 'Romarin', pictogram: 'assets/species/romarin.png' },
+  { name: 'Thym', pictogram: 'assets/species/thym.png' },
+  { name: 'Sauge', pictogram: 'assets/species/sauge.png' },
+  { name: 'Olivier', pictogram: 'assets/species/olivier.png' },
+  { name: 'Figuier', pictogram: 'assets/species/figuier.png' },
+  { name: 'Grenadier', pictogram: 'assets/species/grenadier.png' },
+  { name: 'Oranger', pictogram: 'assets/species/oranger.png' },
+  { name: 'Citronnier', pictogram: 'assets/species/citronnier.png' },
+  { name: 'Myrte', pictogram: 'assets/species/myrte.png' },
+  { name: 'Laurier', pictogram: 'assets/species/laurier.png' },
+  { name: 'Chêne vert', pictogram: 'assets/species/chene-vert.png' },
+  { name: "Pin d'Alep", pictogram: 'assets/species/pin-dalep.png' },
+  { name: 'Ciste', pictogram: 'assets/species/ciste.png' },
+  { name: 'Jasmin', pictogram: 'assets/species/jasmin.png' },
+  { name: 'Bougainviller', pictogram: 'assets/species/bougainviller.png' },
+  { name: 'Agave', pictogram: 'assets/species/agave.png' },
+  { name: 'Fenouil', pictogram: 'assets/species/fenouil.png' },
+  { name: 'Artichaut', pictogram: 'assets/species/artichaut.png' },
+  { name: 'Mûrier', pictogram: 'assets/species/murier.png' },
+];
 const LAST_ZONE_KEY = 'pulpogreen:lastZoneId';
 const GROUP_BY_KEY = 'pulpogreen:groupBy';
 
@@ -453,18 +476,29 @@ async function deleteSpecies(sp) {
 }
 
 async function migrateReferentials() {
-  if (state.optypes.length === 0) {
-    for (const name of DEFAULT_OPTYPES) {
-      await PulpoDB.put('optypes', { id: crypto.randomUUID(), name });
+  if (!localStorage.getItem(SEED_KEY)) {
+    if (state.optypes.length === 0) {
+      for (const name of DEFAULT_OPTYPES) {
+        await PulpoDB.put('optypes', { id: crypto.randomUUID(), name });
+      }
+    }
+    const speciesNames = new Set(state.species.map((s) => s.name));
+    for (const sp of MEDITERRANEAN_SPECIES) {
+      if (!speciesNames.has(sp.name)) {
+        await PulpoDB.put('species', { id: crypto.randomUUID(), name: sp.name, pictogram: sp.pictogram });
+        speciesNames.add(sp.name);
+      }
+    }
+    const existingNames = [...new Set(state.plants.map((p) => p.species).filter(Boolean))];
+    for (const name of existingNames) {
+      if (!speciesNames.has(name)) {
+        await PulpoDB.put('species', { id: crypto.randomUUID(), name, pictogram: null });
+        speciesNames.add(name);
+      }
     }
     state.optypes = await PulpoDB.getAll('optypes');
-  }
-  if (state.species.length === 0) {
-    const names = [...new Set(state.plants.map((p) => p.species).filter(Boolean))];
-    for (const name of names) {
-      await PulpoDB.put('species', { id: crypto.randomUUID(), name, pictogram: null });
-    }
     state.species = await PulpoDB.getAll('species');
+    localStorage.setItem(SEED_KEY, '1');
   }
   for (const plant of state.plants) {
     if (!plant.speciesId && plant.species) {
