@@ -225,16 +225,11 @@ function updateFilterStates() {
   $('btn-reset-filters').hidden = !anyActive;
 }
 
-function renderOperations() {
-  const groupBy = getGroupBy();
-  $('group-operations').value = groupBy;
+function getFilteredOperations() {
   const zoneFilter = $('filter-op-zone').value;
   const seasonFilter = $('filter-op-season').value;
   const monthFilter = $('filter-op-month').value;
-  updateFilterStates();
-  const container = $('operations-list');
-  container.innerHTML = '';
-  const ops = state.works.filter((op) => {
+  return state.works.filter((op) => {
     if (seasonFilter && seasonOfDate(op.date) !== seasonFilter) return false;
     if (monthFilter !== '' && new Date(`${op.date}T00:00:00`).getMonth() !== Number(monthFilter)) return false;
     if (zoneFilter) {
@@ -248,6 +243,15 @@ function renderOperations() {
     }
     return true;
   }).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function renderOperations() {
+  const groupBy = getGroupBy();
+  $('group-operations').value = groupBy;
+  updateFilterStates();
+  const container = $('operations-list');
+  container.innerHTML = '';
+  const ops = getFilteredOperations();
   if (ops.length === 0) {
     container.innerHTML = state.works.length === 0
       ? '<p>Aucune opération enregistrée.</p>'
@@ -282,6 +286,54 @@ function renderOperations() {
     section.append(h3, ul);
     container.appendChild(section);
   }
+}
+
+function csvCell(value) {
+  const s = String(value ?? '');
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function buildCsv(ops) {
+  const header = ['Date', 'Mois', 'Année', 'Saison', 'Type', 'Commentaire opération', 'Plante', 'Espèce', 'Zone', 'Commentaire plante', 'Latitude', 'Longitude'];
+  const lines = [header.map(csvCell).join(';')];
+  for (const op of ops) {
+    const plant = state.plants.find((p) => p.id === op.plantId);
+    const zone = plant ? state.zones.find((z) => z.id === plant.zoneId) : null;
+    const d = new Date(`${op.date}T00:00:00`);
+    const row = [
+      formatDate(op.date),
+      d.toLocaleDateString('fr-FR', { month: 'long' }),
+      d.getFullYear(),
+      op.season || seasonOfDate(op.date),
+      op.type,
+      op.note || '',
+      plant ? plant.name : '',
+      plant && plant.species ? plant.species : '',
+      zone ? zone.name : '',
+      plant && plant.comment ? plant.comment : '',
+      plant && plant.lat != null ? plant.lat : '',
+      plant && plant.lng != null ? plant.lng : '',
+    ];
+    lines.push(row.map(csvCell).join(';'));
+  }
+  return `\uFEFF${lines.join('\r\n')}`;
+}
+
+function exportCsv() {
+  const ops = getFilteredOperations();
+  if (ops.length === 0) {
+    alert('Aucune opération à exporter avec les filtres actuels.');
+    return;
+  }
+  const blob = new Blob([buildCsv(ops)], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `pulpogreen-operations-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 function renderZoneFilter() {
@@ -832,6 +884,7 @@ function bindEvents() {
     }
     openWorkDialog();
   });
+  $('btn-export-csv').addEventListener('click', exportCsv);
   $('btn-add-plant').addEventListener('click', () => openPlantDialog());
   $('btn-add-zone').addEventListener('click', startZoneDraw);
   $('btn-add-path').addEventListener('click', startPathDraw);
