@@ -1,11 +1,15 @@
-const SEASONS = ['Printemps', 'Été', 'Automne', 'Hiver'];
+const DEFAULT_OPTYPES = ['Arrosage', 'Taille', 'Binage', 'Bouillie bordelaise', 'Plantation', 'Récolte', 'Traitement', 'Autre'];
+const LAST_ZONE_KEY = 'pulpogreen:lastZoneId';
+const GROUP_BY_KEY = 'pulpogreen:groupBy';
 
 const state = {
   plants: [],
   works: [],
   paths: [],
   zones: [],
-  view: 'plants',
+  optypes: [],
+  species: [],
+  view: 'operations',
   mode: null,
   pickedPosition: null,
   draftPath: [],
@@ -13,7 +17,6 @@ const state = {
   currentPlantId: null,
   editingPlantId: null,
   pendingPlantPhoto: null,
-  pendingWorkPhoto: null,
   pickReturnToPlantDialog: false,
   drawReturnToList: false,
   mapInitialized: false,
@@ -33,14 +36,20 @@ const meLayer = L.layerGroup().addTo(map);
 
 const $ = (id) => document.getElementById(id);
 
-const LAST_ZONE_KEY = 'pulpogreen:lastZoneId';
-
 function getLastZoneId() {
   return localStorage.getItem(LAST_ZONE_KEY);
 }
 
 function setLastZoneId(id) {
   localStorage.setItem(LAST_ZONE_KEY, id);
+}
+
+function getGroupBy() {
+  return localStorage.getItem(GROUP_BY_KEY) || 'month';
+}
+
+function setGroupBy(value) {
+  localStorage.setItem(GROUP_BY_KEY, value);
 }
 
 function esc(value) {
@@ -52,6 +61,10 @@ function esc(value) {
 function formatDate(iso) {
   if (!iso) return '';
   return new Date(iso + (iso.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('fr-FR');
+}
+
+function monthLabel(iso) {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 }
 
 function seasonOfDate(iso) {
@@ -83,10 +96,33 @@ function readPhoto(file) {
   });
 }
 
+function readPictogram(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 128 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 function showView(view) {
   state.view = view;
+  $('view-operations').hidden = view !== 'operations';
   $('view-plants').hidden = view !== 'plants';
   $('view-manage').hidden = view !== 'manage';
+  $('view-ref').hidden = view !== 'ref';
   $('view-map').hidden = view !== 'map';
   $('main-menu').hidden = true;
   if (view === 'map') {
@@ -111,6 +147,11 @@ function setMode(mode, hint) {
   map.getContainer().style.cursor = mode ? 'crosshair' : '';
 }
 
+function speciesOf(plant) {
+  return state.species.find((s) => s.id === plant.speciesId)
+    || state.species.find((s) => s.name === plant.species);
+}
+
 function renderMap() {
   zoneLayer.clearLayers();
   plantLayer.clearLayers();
@@ -126,13 +167,95 @@ function renderMap() {
   }
   for (const plant of state.plants) {
     if (plant.lat == null || plant.lng == null) continue;
-    const marker = L.marker([plant.lat, plant.lng]).addTo(plantLayer);
+    const sp = speciesOf(plant);
+    const options = {};
+    if (sp && sp.pictogram) {
+      options.icon = L.icon({ iconUrl: sp.pictogram, iconSize: [36, 36], iconAnchor: [18, 36] });
+    }
+    const marker = L.marker([plant.lat, plant.lng], options).addTo(plantLayer);
     marker.bindPopup(`<strong>${esc(plant.name)}</strong>${plant.species ? `<br>${esc(plant.species)}` : ''}`);
     marker.on('click', () => openPlantDetail(plant.id));
   }
   for (const path of state.paths) {
     const line = L.polyline(path.points, { color: '#8a5a2b', weight: 4 }).addTo(pathLayer);
     line.bindPopup(esc(path.name));
+  }
+}
+
+function renderOperations() {
+  const groupBy = getGroupBy();
+  $('group-operations').value = groupBy;
+  const container = $('operations-list');
+  container.innerHTML = '';
+  const ops = [...state.works].sort((a, b) => b.date.localeCompare(a.date));
+  if (ops.length === 0) {
+    container.innerHTML = '<p>Aucune opération enregistrée.</p>';
+    return;
+  }
+  const groups = new Map();
+  for (const op of ops) {
+    const key = groupBy === 'season'
+      ? `${seasonOfDate(op.date)} ${new Date(`${op.date}T00:00:00`).getFullYear()}`
+      : monthLabel(op.date);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(op);
+  }
+  for (const [label, groupOps] of groups) {
+    const section = document.createElement('section');
+    const h3 = document.createElement('h3');
+    h3.textContent = label;
+    const ul = document.createElement('ul');
+    ul.className = 'item-list';
+    for (const op of groupOps) {
+      const plant = state.plants.find((p) => p.id === op.plantId);
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <span><strong>${esc(op.type)}</strong> — ${esc(plant ? plant.name : 'Plante supprimée')}<br>
+        <small>${formatDate(op.date)}${op.note ? ` — ${esc(op.note)}` : ''}</small></span>`;
+      li.addEventListener('click', () => {
+        if (state.plants.some((p) => p.id === op.plantId)) openPlantDetail(op.plantId);
+      });
+      ul.appendChild(li);
+    }
+    section.append(h3, ul);
+    container.appendChild(section);
+  }
+}
+
+function renderZoneFilter() {
+  const select = $('filter-zone');
+  const current = select.value;
+  select.innerHTML = '<option value="">Toutes les zones</option>'
+    + state.zones.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('')
+    + '<option value="none">Sans zone</option>';
+  select.value = [...select.options].some((o) => o.value === current) ? current : '';
+}
+
+function renderPlants() {
+  const zoneFilter = $('filter-zone').value;
+  const plants = state.plants.filter((p) => {
+    if (zoneFilter === 'none') return !state.zones.some((z) => z.id === p.zoneId);
+    if (zoneFilter && p.zoneId !== zoneFilter) return false;
+    return true;
+  });
+  const list = $('plant-list');
+  list.innerHTML = '';
+  if (plants.length === 0) {
+    const li = document.createElement('li');
+    li.textContent = state.plants.length === 0
+      ? 'Aucune plante pour le moment.'
+      : 'Aucune plante ne correspond au filtre.';
+    list.appendChild(li);
+    return;
+  }
+  for (const plant of plants) {
+    const zone = state.zones.find((z) => z.id === plant.zoneId);
+    const li = document.createElement('li');
+    li.innerHTML = `
+      ${plant.photo ? `<img src="${plant.photo}" alt="">` : ''}
+      <span><strong>${esc(plant.name)}</strong>${plant.species ? `<br><small>${esc(plant.species)}</small>` : ''}${zone ? `<br><small>Zone : ${esc(zone.name)}</small>` : ''}</span>`;
+    li.addEventListener('click', () => openPlantDetail(plant.id));
+    list.appendChild(li);
   }
 }
 
@@ -161,45 +284,6 @@ function renderZoneList() {
     remove.textContent = 'Supprimer';
     remove.addEventListener('click', () => deleteZone(zone));
     li.append(label, remove);
-    list.appendChild(li);
-  }
-}
-
-function renderZoneFilter() {
-  const select = $('filter-zone');
-  const current = select.value;
-  select.innerHTML = '<option value="">Toutes les zones</option>'
-    + state.zones.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('')
-    + '<option value="none">Sans zone</option>';
-  select.value = [...select.options].some((o) => o.value === current) ? current : '';
-}
-
-function renderPlants() {
-  const zoneFilter = $('filter-zone').value;
-  const seasonFilter = $('filter-season').value;
-  const plants = state.plants.filter((p) => {
-    if (seasonFilter && !(p.seasons || []).includes(seasonFilter)) return false;
-    if (zoneFilter === 'none') return !state.zones.some((z) => z.id === p.zoneId);
-    if (zoneFilter && p.zoneId !== zoneFilter) return false;
-    return true;
-  });
-  const list = $('plant-list');
-  list.innerHTML = '';
-  if (plants.length === 0) {
-    const li = document.createElement('li');
-    li.textContent = state.plants.length === 0
-      ? 'Aucune plante pour le moment.'
-      : 'Aucune plante ne correspond aux filtres.';
-    list.appendChild(li);
-    return;
-  }
-  for (const plant of plants) {
-    const zone = state.zones.find((z) => z.id === plant.zoneId);
-    const li = document.createElement('li');
-    li.innerHTML = `
-      ${plant.photo ? `<img src="${plant.photo}" alt="">` : ''}
-      <span><strong>${esc(plant.name)}</strong>${plant.species ? `<br><small>${esc(plant.species)}</small>` : ''}${zone ? `<br><small>Zone : ${esc(zone.name)}</small>` : ''}</span>`;
-    li.addEventListener('click', () => openPlantDetail(plant.id));
     list.appendChild(li);
   }
 }
@@ -235,6 +319,58 @@ function renderPathList() {
   }
 }
 
+function renderOptypes() {
+  const list = $('optype-list');
+  list.innerHTML = '';
+  if (state.optypes.length === 0) {
+    const li = document.createElement('li');
+    li.textContent = 'Aucun type d\'opération.';
+    list.appendChild(li);
+    return;
+  }
+  for (const type of state.optypes) {
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = type.name;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'item-actions';
+    remove.textContent = 'Supprimer';
+    remove.addEventListener('click', () => deleteOptype(type));
+    li.append(label, remove);
+    list.appendChild(li);
+  }
+}
+
+function renderSpecies() {
+  const list = $('species-list');
+  list.innerHTML = '';
+  if (state.species.length === 0) {
+    const li = document.createElement('li');
+    li.textContent = 'Aucune espèce.';
+    list.appendChild(li);
+    return;
+  }
+  for (const sp of state.species) {
+    const li = document.createElement('li');
+    if (sp.pictogram) {
+      const img = document.createElement('img');
+      img.src = sp.pictogram;
+      img.alt = '';
+      li.appendChild(img);
+    }
+    const label = document.createElement('span');
+    label.textContent = sp.name;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'item-actions';
+    remove.textContent = 'Supprimer';
+    remove.addEventListener('click', () => deleteSpecies(sp));
+    li.append(label, remove);
+    list.appendChild(li);
+  }
+}
+
 function openPlantDetail(plantId) {
   const plant = state.plants.find((p) => p.id === plantId);
   if (!plant) return;
@@ -249,16 +385,16 @@ function openPlantDetail(plantId) {
     ${plant.species ? `<p><em>${esc(plant.species)}</em></p>` : ''}
     ${plant.photo ? `<img class="detail-photo" src="${plant.photo}" alt="Photo de ${esc(plant.name)}">` : ''}
     <p>${zone ? `Zone : <strong>${esc(zone.name)}</strong>` : 'Sans zone'}</p>
-    ${(plant.seasons || []).length > 0 ? `<p>Saisons : ${plant.seasons.map(esc).join(', ')}</p>` : ''}
+    ${plant.comment ? `<p>${esc(plant.comment)}</p>` : ''}
     <p><small>Position : ${plant.lat != null && plant.lng != null ? `${plant.lat.toFixed(5)}, ${plant.lng.toFixed(5)}` : 'non définie'}</small></p>
     <div class="dialog-actions">
-      <button type="button" id="detail-add-work">Ajouter un entretien</button>
+      <button type="button" id="detail-add-work">Ajouter une opération</button>
       <button type="button" id="detail-edit">Modifier</button>
       <button type="button" id="detail-delete" class="danger">Supprimer</button>
     </div>
-    <h3>Historique des travaux</h3>
+    <h3>Historique des opérations</h3>
     <div id="work-list">
-      ${works.length === 0 ? '<p>Aucun entretien enregistré.</p>' : works.map((w) => `
+      ${works.length === 0 ? '<p>Aucune opération enregistrée.</p>' : works.map((w) => `
         <div class="work-item">
           <strong>${esc(w.type)}</strong> — ${formatDate(w.date)} (${esc(w.season || seasonOfDate(w.date))})
           ${w.note ? `<br>${esc(w.note)}` : ''}
@@ -272,7 +408,7 @@ function openPlantDetail(plantId) {
   $('detail-close').addEventListener('click', () => $('plant-detail-dialog').close());
   $('detail-add-work').addEventListener('click', () => {
     $('plant-detail-dialog').close();
-    openWorkDialog();
+    openWorkDialog(plant);
   });
   $('detail-edit').addEventListener('click', () => {
     $('plant-detail-dialog').close();
@@ -304,16 +440,59 @@ async function deleteZone(zone) {
   await loadData();
 }
 
+async function deleteOptype(type) {
+  if (!confirm(`Supprimer le type « ${type.name} » ? Les opérations existantes sont conservées.`)) return;
+  await PulpoDB.remove('optypes', type.id);
+  await loadData();
+}
+
+async function deleteSpecies(sp) {
+  if (!confirm(`Supprimer l'espèce « ${sp.name} » ? Les plantes existantes sont conservées.`)) return;
+  await PulpoDB.remove('species', sp.id);
+  await loadData();
+}
+
+async function migrateReferentials() {
+  if (state.optypes.length === 0) {
+    for (const name of DEFAULT_OPTYPES) {
+      await PulpoDB.put('optypes', { id: crypto.randomUUID(), name });
+    }
+    state.optypes = await PulpoDB.getAll('optypes');
+  }
+  if (state.species.length === 0) {
+    const names = [...new Set(state.plants.map((p) => p.species).filter(Boolean))];
+    for (const name of names) {
+      await PulpoDB.put('species', { id: crypto.randomUUID(), name, pictogram: null });
+    }
+    state.species = await PulpoDB.getAll('species');
+  }
+  for (const plant of state.plants) {
+    if (!plant.speciesId && plant.species) {
+      const sp = state.species.find((s) => s.name === plant.species);
+      if (sp) {
+        plant.speciesId = sp.id;
+        await PulpoDB.put('plants', plant);
+      }
+    }
+  }
+}
+
 async function loadData() {
   state.plants = await PulpoDB.getAll('plants');
   state.works = await PulpoDB.getAll('works');
   state.paths = await PulpoDB.getAll('paths');
   state.zones = await PulpoDB.getAll('zones');
+  state.optypes = await PulpoDB.getAll('optypes');
+  state.species = await PulpoDB.getAll('species');
+  await migrateReferentials();
   renderMap();
-  renderZoneList();
+  renderOperations();
   renderZoneFilter();
   renderPlants();
+  renderZoneList();
   renderPathList();
+  renderOptypes();
+  renderSpecies();
 }
 
 function updatePlantPhotoPreview() {
@@ -336,13 +515,17 @@ function openPlantDialog(plant = null) {
   state.pickedPosition = plant && plant.lat != null && plant.lng != null ? [plant.lat, plant.lng] : null;
   $('plant-dialog-title').textContent = plant ? 'Modifier la plante' : 'Nouvelle plante';
   $('plant-name').value = plant ? plant.name : '';
-  $('plant-species').value = plant ? plant.species || '' : '';
+  let speciesOptions = '<option value="">— Espèce —</option>'
+    + state.species.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  if (plant && plant.speciesId && !state.species.some((s) => s.id === plant.speciesId)) {
+    speciesOptions += `<option value="${plant.speciesId}">${esc(plant.species)}</option>`;
+  }
+  $('plant-species').innerHTML = speciesOptions;
+  $('plant-species').value = plant && plant.speciesId ? plant.speciesId : '';
   $('plant-zone').innerHTML = '<option value="">Sans zone</option>'
     + state.zones.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('');
   $('plant-zone').value = plant && plant.zoneId ? plant.zoneId : '';
-  for (const checkbox of $('plant-form').querySelectorAll('input[name="plant-seasons"]')) {
-    checkbox.checked = plant ? (plant.seasons || []).includes(checkbox.value) : false;
-  }
+  $('plant-comment').value = plant && plant.comment ? plant.comment : '';
   updatePlantPhotoPreview();
   updatePlantPositionLabel();
   $('plant-dialog').showModal();
@@ -355,12 +538,25 @@ function pickPlantPositionOnMap() {
   setMode('plant', 'Tapez sur la carte pour positionner la plante');
 }
 
-function openWorkDialog() {
+function updateWorkSeasonInfo() {
+  const date = $('work-date').value;
+  $('work-season-info').textContent = date
+    ? `Référence saisonnière : ${seasonOfDate(date)} (${monthLabel(date)})`
+    : '';
+}
+
+function openWorkDialog(plant = null) {
   $('work-form').reset();
+  $('work-plant').innerHTML = state.plants
+    .map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  const plantId = plant ? plant.id : state.currentPlantId;
+  if (plantId && state.plants.some((p) => p.id === plantId)) {
+    $('work-plant').value = plantId;
+  }
+  $('work-type').innerHTML = state.optypes
+    .map((t) => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('');
   $('work-date').valueAsDate = new Date();
-  $('work-season').value = seasonOfDate($('work-date').value);
-  $('work-photo-preview').hidden = true;
-  state.pendingWorkPhoto = null;
+  updateWorkSeasonInfo();
   $('work-dialog').showModal();
 }
 
@@ -438,12 +634,16 @@ async function savePlant(event) {
   const existing = state.editingPlantId
     ? state.plants.find((p) => p.id === state.editingPlantId)
     : null;
+  const speciesId = $('plant-species').value || null;
+  const sp = state.species.find((s) => s.id === speciesId);
   const plant = {
+    ...(existing || {}),
     id: existing ? existing.id : crypto.randomUUID(),
     name: $('plant-name').value.trim(),
-    species: $('plant-species').value.trim(),
+    speciesId,
+    species: sp ? sp.name : (existing && existing.speciesId === speciesId ? existing.species : ''),
     zoneId: $('plant-zone').value || null,
-    seasons: [...$('plant-form').querySelectorAll('input[name="plant-seasons"]:checked')].map((c) => c.value),
+    comment: $('plant-comment').value.trim(),
     lat: state.pickedPosition ? state.pickedPosition[0] : null,
     lng: state.pickedPosition ? state.pickedPosition[1] : null,
     photo: state.pendingPlantPhoto,
@@ -460,21 +660,20 @@ async function savePlant(event) {
 
 async function saveWork(event) {
   event.preventDefault();
-  if (!state.currentPlantId) return;
   const work = {
     id: crypto.randomUUID(),
-    plantId: state.currentPlantId,
+    plantId: $('work-plant').value,
     type: $('work-type').value,
     date: $('work-date').value,
-    season: $('work-season').value,
+    season: seasonOfDate($('work-date').value),
     note: $('work-note').value.trim(),
-    photo: state.pendingWorkPhoto,
     createdAt: new Date().toISOString(),
   };
   await PulpoDB.put('works', work);
   $('work-dialog').close();
+  state.currentPlantId = work.plantId;
   await loadData();
-  openPlantDetail(state.currentPlantId);
+  openPlantDetail(work.plantId);
 }
 
 async function saveZone(event) {
@@ -504,14 +703,52 @@ async function savePath(event) {
   await loadData();
 }
 
+async function addOptype(event) {
+  event.preventDefault();
+  const name = $('optype-name').value.trim();
+  if (!name) return;
+  if (state.optypes.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+    alert('Ce type d\'opération existe déjà.');
+    return;
+  }
+  await PulpoDB.put('optypes', { id: crypto.randomUUID(), name });
+  $('optype-form').reset();
+  await loadData();
+}
+
+async function addSpecies(event) {
+  event.preventDefault();
+  const name = $('species-name').value.trim();
+  if (!name) return;
+  if (state.species.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
+    alert('Cette espèce existe déjà.');
+    return;
+  }
+  const file = $('species-pictogram').files[0];
+  const pictogram = file ? await readPictogram(file) : null;
+  await PulpoDB.put('species', { id: crypto.randomUUID(), name, pictogram });
+  $('species-form').reset();
+  await loadData();
+}
+
 function bindEvents() {
   $('btn-menu').addEventListener('click', () => {
     $('main-menu').hidden = !$('main-menu').hidden;
   });
+  $('menu-operations').addEventListener('click', () => showView('operations'));
   $('menu-plants').addEventListener('click', () => showView('plants'));
   $('menu-manage').addEventListener('click', () => showView('manage'));
+  $('menu-ref').addEventListener('click', () => showView('ref'));
   $('menu-map').addEventListener('click', () => showView('map'));
 
+  $('btn-add-work').addEventListener('click', () => {
+    if (state.plants.length === 0) {
+      alert('Ajoutez d\'abord une plante.');
+      showView('plants');
+      return;
+    }
+    openWorkDialog();
+  });
   $('btn-add-plant').addEventListener('click', () => openPlantDialog());
   $('btn-add-zone').addEventListener('click', startZoneDraw);
   $('btn-add-path').addEventListener('click', startPathDraw);
@@ -557,27 +794,20 @@ function bindEvents() {
     updatePlantPhotoPreview();
   });
 
-  $('work-photo').addEventListener('change', async (event) => {
-    const file = event.target.files[0];
-    if (!file) return;
-    state.pendingWorkPhoto = await readPhoto(file);
-    $('work-photo-preview').src = state.pendingWorkPhoto;
-    $('work-photo-preview').hidden = false;
-  });
+  $('work-date').addEventListener('change', updateWorkSeasonInfo);
 
-  $('work-date').addEventListener('change', () => {
-    if ($('work-date').value) {
-      $('work-season').value = seasonOfDate($('work-date').value);
-    }
+  $('group-operations').addEventListener('change', (event) => {
+    setGroupBy(event.target.value);
+    renderOperations();
   });
-
   $('filter-zone').addEventListener('change', renderPlants);
-  $('filter-season').addEventListener('change', renderPlants);
 
   $('plant-form').addEventListener('submit', savePlant);
   $('work-form').addEventListener('submit', saveWork);
   $('zone-form').addEventListener('submit', saveZone);
   $('path-form').addEventListener('submit', savePath);
+  $('optype-form').addEventListener('submit', addOptype);
+  $('species-form').addEventListener('submit', addSpecies);
 
   map.on('click', (event) => {
     const latlng = [event.latlng.lat, event.latlng.lng];
