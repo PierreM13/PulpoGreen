@@ -16,24 +16,29 @@
     <h1>PulpoGreen</h1>
   </header>
   <nav id="main-menu" hidden>
+    <button id="menu-operations" type="button">Opérations</button>
     <button id="menu-plants" type="button">Plantes</button>
     <button id="menu-manage" type="button">Zones &amp; chemins</button>
+    <button id="menu-ref" type="button">Référentiels</button>
     <button id="menu-map" type="button">Carte du jardin</button>
   </nav>
 
   <main class="app-main">
-    <div id="view-plants" class="view page">
+    <div id="view-operations" class="view page">
+      <section>
+        <h2>Opérations <button id="btn-add-work" type="button" class="section-btn">＋ Ajouter</button></h2>
+        <select id="group-operations">
+          <option value="month">Grouper par mois</option>
+          <option value="season">Grouper par saison</option>
+        </select>
+        <div id="operations-list"></div>
+      </section>
+    </div>
+    <div id="view-plants" class="view page" hidden>
       <section>
         <h2>Plantes <button id="btn-add-plant" type="button" class="section-btn">＋ Ajouter</button></h2>
         <select id="filter-zone">
           <option value="">Toutes les zones</option>
-        </select>
-        <select id="filter-season">
-          <option value="">Toutes les saisons</option>
-          <option value="Printemps">Printemps</option>
-          <option value="Été">Été</option>
-          <option value="Automne">Automne</option>
-          <option value="Hiver">Hiver</option>
         </select>
         <ul id="plant-list" class="item-list"></ul>
       </section>
@@ -46,6 +51,26 @@
       <section>
         <h2>Chemins <button id="btn-add-path" type="button" class="section-btn">＋ Tracer</button></h2>
         <ul id="path-list" class="item-list"></ul>
+      </section>
+    </div>
+    <div id="view-ref" class="view page" hidden>
+      <section>
+        <h2>Types d'opérations</h2>
+        <ul id="optype-list" class="item-list"></ul>
+        <form id="optype-form" class="inline-form">
+          <input id="optype-name" type="text" placeholder="Nouveau type (ex. binage)" required>
+          <button type="submit">Ajouter</button>
+        </form>
+      </section>
+      <section>
+        <h2>Espèces</h2>
+        <ul id="species-list" class="item-list"></ul>
+        <form id="species-form" class="inline-form">
+          <input id="species-name" type="text" placeholder="Nouvelle espèce" required>
+          <input id="species-pictogram" type="file" accept="image/png">
+          <button type="submit">Ajouter</button>
+        </form>
+        <p><small>Le picto PNG est optionnel : il sert à dessiner l'espèce sur la carte.</small></p>
       </section>
     </div>
     <div id="view-map" class="view" hidden>
@@ -69,20 +94,16 @@
         <input id="plant-name" name="name" type="text" required>
       </label>
       <label>Espèce
-        <input id="plant-species" name="species" type="text">
+        <select id="plant-species"></select>
       </label>
       <label>Zone
         <select id="plant-zone">
           <option value="">Sans zone</option>
         </select>
       </label>
-      <fieldset id="plant-seasons">
-        <legend>Saisons</legend>
-        <label><input type="checkbox" name="plant-seasons" value="Printemps"> Printemps</label>
-        <label><input type="checkbox" name="plant-seasons" value="Été"> Été</label>
-        <label><input type="checkbox" name="plant-seasons" value="Automne"> Automne</label>
-        <label><input type="checkbox" name="plant-seasons" value="Hiver"> Hiver</label>
-      </fieldset>
+      <label>Commentaire
+        <textarea id="plant-comment" rows="2"></textarea>
+      </label>
       <label>Photo
         <input id="plant-photo" type="file" accept="image/*">
       </label>
@@ -106,35 +127,20 @@
 
   <dialog id="work-dialog">
     <form id="work-form">
-      <h2>Nouvel entretien</h2>
+      <h2 id="work-dialog-title">Nouvelle opération</h2>
+      <label>Plante
+        <select id="work-plant" required></select>
+      </label>
       <label>Type
-        <select id="work-type" required>
-          <option value="Arrosage">Arrosage</option>
-          <option value="Taille">Taille</option>
-          <option value="Traitement">Traitement</option>
-          <option value="Plantation">Plantation</option>
-          <option value="Récolte">Récolte</option>
-          <option value="Autre">Autre</option>
-        </select>
+        <select id="work-type" required></select>
       </label>
       <label>Date
         <input id="work-date" type="date" required>
       </label>
-      <label>Saison
-        <select id="work-season">
-          <option value="Printemps">Printemps</option>
-          <option value="Été">Été</option>
-          <option value="Automne">Automne</option>
-          <option value="Hiver">Hiver</option>
-        </select>
-      </label>
-      <label>Note
+      <p><small id="work-season-info"></small></p>
+      <label>Commentaire
         <textarea id="work-note" rows="3"></textarea>
       </label>
-      <label>Photo
-        <input id="work-photo" type="file" accept="image/*">
-      </label>
-      <img id="work-photo-preview" alt="Aperçu de l'intervention" hidden>
       <div class="dialog-actions">
         <button type="button" data-close>Annuler</button>
         <button type="submit">Enregistrer</button>

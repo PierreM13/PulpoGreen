@@ -176,8 +176,8 @@ button:hover {
   cursor: pointer;
 }
 
-#filter-season,
-#filter-zone {
+#filter-zone,
+#group-operations {
   width: 100%;
   padding: 0.4rem;
   margin-bottom: 0.4rem;
@@ -278,13 +278,31 @@ dialog img {
   color: #a33232;
 }
 
-#plant-seasons {
-  border: 1px solid var(--border);
-  border-radius: 6px;
+.inline-form {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.4rem;
 }
 
-#plant-seasons label {
-  flex-direction: row;
-  align-items: center;
-  gap: 0.3rem;
+.inline-form input[type="text"] {
+  flex: 1;
+  min-width: 140px;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+#operations-list h3 {
+  color: var(--green-dark);
+  font-size: 0.95rem;
+  margin: 0.8rem 0 0.3rem;
+  text-transform: capitalize;
+}
+
+#species-list img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
 }

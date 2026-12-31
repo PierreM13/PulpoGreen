@@ -1,6 +1,6 @@
 const PulpoDB = (() => {
   const DB_NAME = 'pulpogreen';
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   let dbPromise = null;
 
   function open() {
@@ -21,6 +21,12 @@ const PulpoDB = (() => {
           }
           if (!db.objectStoreNames.contains('zones')) {
             db.createObjectStore('zones', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('optypes')) {
+            db.createObjectStore('optypes', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('species')) {
+            db.createObjectStore('species', { keyPath: 'id' });
           }
         };
         request.onsuccess = () => resolve(request.result);

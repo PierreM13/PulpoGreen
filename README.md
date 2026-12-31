@@ -4,12 +4,12 @@ Webapp personnelle pour entretenir mon jardin.
 
 ## Fonctionnalités
 
-- **Vue liste par défaut** : zones avec nombre de plantes, plantes groupées par zone (repliables), groupe « Sans zone »
-- **Gestion des plantes** : ajout, modification, suppression, photos, saisons (avec filtre), position facultative (GPS ou choix sur la carte)
-- **Fiche plante** : informations, historique des travaux (type, date, saison, note, photo) et ajout d'entretien
-- **Carte du jardin** accessible via le menu ☰ : plantes géolocalisées, zones en polygones, allées
-- **Zones** : dessinées sur la carte, rattachement des plantes
-- **Chemins / allées** : traçables sur la carte
+- **Journal des opérations** (page principale) : opérations liées aux plantes, groupées par **mois ou saison** (choix dans la page), avec type, date et commentaire
+- **Types d'opérations enrichissables** : liste déroulante (arrosage, taille, binage, bouillie bordelaise...) ; nouveaux types ajoutables dans **Référentiels**
+- **Référentiel d'espèces enrichissable** : espèces avec picto **PNG** optionnel utilisé pour dessiner les plantes sur la carte
+- **Plantes** : fiche avec nom, espèce (référentiel), zone (facultative), position GPS ou carte (facultative), commentaire (facultatif), photo ; liste filtrable par zone
+- **Zones & chemins** : zones dessinées sur la carte avec rattachement des plantes, allées traçables
+- **Carte du jardin** via le menu ☰ : zoom automatique sur la dernière zone travaillée à la réouverture
 
 ## Stack technique
 
@@ -25,6 +25,6 @@ Pour héberger gratuitement sur **GitHub Pages** : après fusion sur `main`, all
 `Settings > Pages > Build and deployment > Deploy from a branch`, choisir la branche `main`
 et le dossier `/ (root)`.
 
-> Les données (plantes, zones, chemins, photos, historique) sont stockées dans le navigateur :
-> elles ne sont pas synchronisées entre appareils et sont perdues si les données de
+> Les données (plantes, opérations, zones, chemins, référentiels, photos) sont stockées dans le
+> navigateur : elles ne sont pas synchronisées entre appareils et sont perdues si les données de
 > navigation sont effacées.
