@@ -4,7 +4,7 @@ Webapp personnelle pour entretenir mon jardin.
 
 ## Fonctionnalités
 
-- **Journal des opérations** (page principale) : opérations liées aux plantes, groupées par **mois ou saison** (choix dans la page), avec type, date et commentaire
+- **Journal des opérations** (page principale) : opérations liées aux plantes, **filtrables par zone, saison et mois**, groupées par **mois ou saison** (choix dans la page), avec type, date et commentaire
 - **Types d'opérations enrichissables** : liste déroulante (arrosage, taille, binage, bouillie bordelaise...) ; nouveaux types ajoutables dans **Référentiels**
 - **Référentiel d'espèces enrichissable** : pré-rempli avec **20 espèces méditerranéennes** (lavande, romarin, olivier, figuier...) chacune avec son **picto PNG** utilisé pour dessiner les plantes sur la carte ; nouvelles espèces ajoutables
 - **Plantes** : fiche avec nom, espèce (référentiel), zone (facultative), position GPS ou carte (facultative), commentaire (facultatif), photo ; liste filtrable par zone

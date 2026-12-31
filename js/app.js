@@ -208,11 +208,29 @@ function renderMap() {
 function renderOperations() {
   const groupBy = getGroupBy();
   $('group-operations').value = groupBy;
+  const zoneFilter = $('filter-op-zone').value;
+  const seasonFilter = $('filter-op-season').value;
+  const monthFilter = $('filter-op-month').value;
   const container = $('operations-list');
   container.innerHTML = '';
-  const ops = [...state.works].sort((a, b) => b.date.localeCompare(a.date));
+  const ops = state.works.filter((op) => {
+    if (seasonFilter && seasonOfDate(op.date) !== seasonFilter) return false;
+    if (monthFilter !== '' && new Date(`${op.date}T00:00:00`).getMonth() !== Number(monthFilter)) return false;
+    if (zoneFilter) {
+      const plant = state.plants.find((p) => p.id === op.plantId);
+      if (!plant) return false;
+      if (zoneFilter === 'none') {
+        if (state.zones.some((z) => z.id === plant.zoneId)) return false;
+      } else if (plant.zoneId !== zoneFilter) {
+        return false;
+      }
+    }
+    return true;
+  }).sort((a, b) => b.date.localeCompare(a.date));
   if (ops.length === 0) {
-    container.innerHTML = '<p>Aucune opération enregistrée.</p>';
+    container.innerHTML = state.works.length === 0
+      ? '<p>Aucune opération enregistrée.</p>'
+      : '<p>Aucune opération ne correspond aux filtres.</p>';
     return;
   }
   const groups = new Map();
@@ -247,6 +265,15 @@ function renderOperations() {
 
 function renderZoneFilter() {
   const select = $('filter-zone');
+  const current = select.value;
+  select.innerHTML = '<option value="">Toutes les zones</option>'
+    + state.zones.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('')
+    + '<option value="none">Sans zone</option>';
+  select.value = [...select.options].some((o) => o.value === current) ? current : '';
+}
+
+function renderOpZoneFilter() {
+  const select = $('filter-op-zone');
   const current = select.value;
   select.innerHTML = '<option value="">Toutes les zones</option>'
     + state.zones.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('')
@@ -520,6 +547,7 @@ async function loadData() {
   state.species = await PulpoDB.getAll('species');
   await migrateReferentials();
   renderMap();
+  renderOpZoneFilter();
   renderOperations();
   renderZoneFilter();
   renderPlants();
@@ -834,6 +862,9 @@ function bindEvents() {
     setGroupBy(event.target.value);
     renderOperations();
   });
+  $('filter-op-zone').addEventListener('change', renderOperations);
+  $('filter-op-season').addEventListener('change', renderOperations);
+  $('filter-op-month').addEventListener('change', renderOperations);
   $('filter-zone').addEventListener('change', renderPlants);
 
   $('plant-form').addEventListener('submit', savePlant);
