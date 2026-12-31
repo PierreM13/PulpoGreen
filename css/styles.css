@@ -176,11 +176,7 @@ button:hover {
   cursor: pointer;
 }
 
-#filter-zone,
-#group-operations,
-#filter-op-zone,
-#filter-op-season,
-#filter-op-month {
+#filter-zone {
   width: 100%;
   padding: 0.4rem;
   margin-bottom: 0.4rem;
@@ -188,6 +184,37 @@ button:hover {
   border-radius: 6px;
   font: inherit;
   background: #fff;
+}
+
+.filters-row {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+
+.filters-row select {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  padding: 0.35rem 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.8rem;
+  background: #fff;
+  text-overflow: ellipsis;
+}
+
+.filters-row select.active {
+  background: var(--green);
+  color: #fff;
+  border-color: var(--green-dark);
+}
+
+#btn-reset-filters {
+  flex: 0 0 auto;
+  padding: 0.35rem 0.55rem;
 }
 
 .mode-hint {
