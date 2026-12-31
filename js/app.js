@@ -205,12 +205,33 @@ function renderMap() {
   }
 }
 
+const FILTER_LABELS = {
+  'filter-op-zone': 'Zone',
+  'filter-op-season': 'Saison',
+  'filter-op-month': 'Mois',
+};
+
+function updateFilterStates() {
+  let anyActive = false;
+  for (const [id, label] of Object.entries(FILTER_LABELS)) {
+    const select = $(id);
+    const active = select.value !== '';
+    anyActive = anyActive || active;
+    select.classList.toggle('active', active);
+    select.title = active
+      ? `${label} : ${select.options[select.selectedIndex].textContent}`
+      : `Filtrer par ${label.toLowerCase()}`;
+  }
+  $('btn-reset-filters').hidden = !anyActive;
+}
+
 function renderOperations() {
   const groupBy = getGroupBy();
   $('group-operations').value = groupBy;
   const zoneFilter = $('filter-op-zone').value;
   const seasonFilter = $('filter-op-season').value;
   const monthFilter = $('filter-op-month').value;
+  updateFilterStates();
   const container = $('operations-list');
   container.innerHTML = '';
   const ops = state.works.filter((op) => {
@@ -275,7 +296,7 @@ function renderZoneFilter() {
 function renderOpZoneFilter() {
   const select = $('filter-op-zone');
   const current = select.value;
-  select.innerHTML = '<option value="">Toutes les zones</option>'
+  select.innerHTML = '<option value="">Zone</option>'
     + state.zones.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('')
     + '<option value="none">Sans zone</option>';
   select.value = [...select.options].some((o) => o.value === current) ? current : '';
@@ -865,6 +886,12 @@ function bindEvents() {
   $('filter-op-zone').addEventListener('change', renderOperations);
   $('filter-op-season').addEventListener('change', renderOperations);
   $('filter-op-month').addEventListener('change', renderOperations);
+  $('btn-reset-filters').addEventListener('click', () => {
+    for (const id of Object.keys(FILTER_LABELS)) {
+      $(id).value = '';
+    }
+    renderOperations();
+  });
   $('filter-zone').addEventListener('change', renderPlants);
 
   $('plant-form').addEventListener('submit', savePlant);

@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="css/styles.css?v=20261231-1515">
+  <link rel="stylesheet" href="css/styles.css?v=20261231-1630">
 </head>
 <body>
   <header class="app-header">
@@ -27,35 +27,38 @@
     <div id="view-operations" class="view page">
       <section>
         <h2>Opérations <button id="btn-add-work" type="button" class="section-btn">＋ Ajouter</button></h2>
-        <select id="filter-op-zone">
-          <option value="">Toutes les zones</option>
-        </select>
-        <select id="filter-op-season">
-          <option value="">Toutes les saisons</option>
-          <option value="Printemps">Printemps</option>
-          <option value="Été">Été</option>
-          <option value="Automne">Automne</option>
-          <option value="Hiver">Hiver</option>
-        </select>
-        <select id="filter-op-month">
-          <option value="">Tous les mois</option>
-          <option value="0">Janvier</option>
-          <option value="1">Février</option>
-          <option value="2">Mars</option>
-          <option value="3">Avril</option>
-          <option value="4">Mai</option>
-          <option value="5">Juin</option>
-          <option value="6">Juillet</option>
-          <option value="7">Août</option>
-          <option value="8">Septembre</option>
-          <option value="9">Octobre</option>
-          <option value="10">Novembre</option>
-          <option value="11">Décembre</option>
-        </select>
-        <select id="group-operations">
-          <option value="month">Grouper par mois</option>
-          <option value="season">Grouper par saison</option>
-        </select>
+        <div class="filters-row">
+          <select id="filter-op-zone" title="Filtrer par zone">
+            <option value="">Zone</option>
+          </select>
+          <select id="filter-op-season" title="Filtrer par saison">
+            <option value="">Saison</option>
+            <option value="Printemps">Printemps</option>
+            <option value="Été">Été</option>
+            <option value="Automne">Automne</option>
+            <option value="Hiver">Hiver</option>
+          </select>
+          <select id="filter-op-month" title="Filtrer par mois">
+            <option value="">Mois</option>
+            <option value="0">Janv.</option>
+            <option value="1">Févr.</option>
+            <option value="2">Mars</option>
+            <option value="3">Avril</option>
+            <option value="4">Mai</option>
+            <option value="5">Juin</option>
+            <option value="6">Juil.</option>
+            <option value="7">Août</option>
+            <option value="8">Sept.</option>
+            <option value="9">Oct.</option>
+            <option value="10">Nov.</option>
+            <option value="11">Déc.</option>
+          </select>
+          <select id="group-operations" title="Grouper les opérations">
+            <option value="month">Par mois</option>
+            <option value="season">Par saison</option>
+          </select>
+          <button id="btn-reset-filters" type="button" title="Effacer les filtres" hidden>✕</button>
+        </div>
         <div id="operations-list"></div>
       </section>
     </div>
@@ -201,7 +204,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="js/db.js?v=20261231-1515"></script>
-  <script src="js/app.js?v=20261231-1515"></script>
+  <script src="js/db.js?v=20261231-1630"></script>
+  <script src="js/app.js?v=20261231-1630"></script>
 </body>
 </html>
