@@ -6,7 +6,7 @@
   <title>PulpoGreen — Entretien du jardin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="assets/leaflet/leaflet.css">
-  <link rel="stylesheet" href="css/styles.css?v=20270101-1558">
+  <link rel="stylesheet" href="css/styles.css?v=20270101-1610">
 </head>
 <body>
   <header class="app-header">
@@ -129,6 +129,7 @@
   <p id="mode-hint" class="mode-hint" hidden>
     <span id="mode-hint-text"></span>
     <button id="btn-finish-draw" type="button" hidden>Enregistrer</button>
+    <button id="btn-pick-validate" type="button" hidden>✔ Valider</button>
     <button id="btn-cancel-mode" type="button">Annuler</button>
   </p>
 
@@ -143,6 +144,18 @@
     <ul id="plan-list" class="item-list"></ul>
     <div class="dialog-actions">
       <button id="btn-plan-close" type="button">Fermer</button>
+    </div>
+  </div>
+
+  <div id="plan-viewer" hidden>
+    <div id="plan-viewer-toolbar">
+      <button id="btn-plan-zoom-out" type="button">−</button>
+      <button id="btn-plan-zoom-in" type="button">＋</button>
+      <button id="btn-plan-zoom-reset" type="button">Ajuster</button>
+      <button id="btn-plan-viewer-close" type="button">Fermer</button>
+    </div>
+    <div id="plan-viewer-scroll">
+      <img id="plan-viewer-img" alt="Plan agrandi">
     </div>
   </div>
 
@@ -234,7 +247,7 @@
   </dialog>
 
   <script src="assets/leaflet/leaflet.js"></script>
-  <script src="js/db.js?v=20270101-1558"></script>
-  <script src="js/app.js?v=20270101-1558"></script>
+  <script src="js/db.js?v=20270101-1610"></script>
+  <script src="js/app.js?v=20270101-1610"></script>
 </body>
 </html>

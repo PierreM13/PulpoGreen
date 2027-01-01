@@ -379,3 +379,43 @@ dialog img {
   font-size: 0.8rem;
   color: var(--green-dark);
 }
+
+#plan-panel.picking {
+  display: none;
+}
+
+#plan-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+#plan-viewer[hidden] {
+  display: none;
+}
+
+#plan-viewer-toolbar {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  background: #f0f5ec;
+}
+
+#plan-viewer-scroll {
+  flex: 1;
+  overflow: auto;
+}
+
+#plan-viewer-img {
+  display: block;
+  cursor: crosshair;
+}
+
+.pick-marker {
+  background: rgba(45, 90, 39, 0.75);
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
