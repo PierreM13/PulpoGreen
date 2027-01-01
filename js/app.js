@@ -46,10 +46,29 @@ const state = {
 };
 
 const map = L.map('map').setView([46.6, 2.4], 6);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+
+const BASEMAP_KEY = 'pulpogreen:basemap';
+
+const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '&copy; contributeurs OpenStreetMap',
-}).addTo(map);
+});
+const aerialLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19,
+  attribution: 'Fond aerial : Esri, Maxar, Earthstar Geographics',
+});
+
+function getBasemap() {
+  return localStorage.getItem(BASEMAP_KEY) === 'aerial' ? 'aerial' : 'plan';
+}
+
+function applyBasemap() {
+  const aerial = getBasemap() === 'aerial';
+  map.removeLayer(osmLayer);
+  map.removeLayer(aerialLayer);
+  (aerial ? aerialLayer : osmLayer).addTo(map);
+  $('btn-basemap').textContent = aerial ? '🗺 Plan' : '🛰 Photo aérienne';
+}
 
 const zoneLayer = L.layerGroup().addTo(map);
 const plantLayer = L.layerGroup().addTo(map);
@@ -1308,6 +1327,10 @@ function bindEvents() {
       map.setView([lat, lng], 17);
     });
   });
+  $('btn-basemap').addEventListener('click', () => {
+    localStorage.setItem(BASEMAP_KEY, getBasemap() === 'aerial' ? 'plan' : 'aerial');
+    applyBasemap();
+  });
 
   $('btn-plant-my-position').addEventListener('click', () => {
     locateMe(([lat, lng]) => {
@@ -1400,4 +1423,5 @@ function bindEvents() {
 document.addEventListener('DOMContentLoaded', async () => {
   await loadData();
   bindEvents();
+  applyBasemap();
 });
