@@ -288,19 +288,16 @@ function renderOperations() {
   }
 }
 
-function csvCell(value) {
-  const s = String(value ?? '');
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-function buildCsv(ops) {
-  const header = ['Date', 'Mois', 'Année', 'Saison', 'Type', 'Commentaire opération', 'Plante', 'Espèce', 'Zone', 'Commentaire plante', 'Latitude', 'Longitude'];
-  const lines = [header.map(csvCell).join(';')];
+function operationRows(ops) {
+  const rows = [[
+    'Date', 'Mois', 'Année', 'Saison', 'Type', 'Commentaire opération',
+    'Plante', 'Espèce', 'Zone', 'Commentaire plante', 'Latitude', 'Longitude',
+  ]];
   for (const op of ops) {
     const plant = state.plants.find((p) => p.id === op.plantId);
     const zone = plant ? state.zones.find((z) => z.id === plant.zoneId) : null;
     const d = new Date(`${op.date}T00:00:00`);
-    const row = [
+    rows.push([
       formatDate(op.date),
       d.toLocaleDateString('fr-FR', { month: 'long' }),
       d.getFullYear(),
@@ -313,23 +310,163 @@ function buildCsv(ops) {
       plant && plant.comment ? plant.comment : '',
       plant && plant.lat != null ? plant.lat : '',
       plant && plant.lng != null ? plant.lng : '',
-    ];
-    lines.push(row.map(csvCell).join(';'));
+    ]);
   }
-  return `\uFEFF${lines.join('\r\n')}`;
+  return rows;
 }
 
-function exportCsv() {
+function xmlEscape(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function colName(index) {
+  let name = '';
+  let i = index + 1;
+  while (i > 0) {
+    name = String.fromCharCode(65 + ((i - 1) % 26)) + name;
+    i = Math.floor((i - 1) / 26);
+  }
+  return name;
+}
+
+function sheetXml(rows) {
+  const xmlRows = rows.map((row, rowIndex) => {
+    const cells = row.map((value, colIndex) => {
+      const ref = `${colName(colIndex)}${rowIndex + 1}`;
+      if (value === '' || value === null || value === undefined) {
+        return `<c r="${ref}"/>`;
+      }
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        return `<c r="${ref}"><v>${value}</v></c>`;
+      }
+      return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
+    }).join('');
+    return `<row r="${rowIndex + 1}">${cells}</row>`;
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${xmlRows}</sheetData></worksheet>`;
+}
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+function zipBuild(entries) {
+  const encoder = new TextEncoder();
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const { name, data } of entries) {
+    const nameBytes = encoder.encode(name);
+    const crc = crc32(data);
+    const size = data.length;
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0x21, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, size, true);
+    lv.setUint32(22, size, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    locals.push(local, data);
+    const central = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0x21, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, size, true);
+    cv.setUint32(24, size, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    central.set(nameBytes, 46);
+    centrals.push(central);
+    offset += local.length + size;
+  }
+  const centralSize = centrals.reduce((sum, c) => sum + c.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  const result = new Uint8Array(offset + centralSize + 22);
+  let pos = 0;
+  for (const chunk of [...locals, ...centrals, end]) {
+    result.set(chunk, pos);
+    pos += chunk.length;
+  }
+  return result;
+}
+
+function buildXlsx(ops) {
+  const encoder = new TextEncoder();
+  const xmlHeader = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const files = [
+    {
+      name: '[Content_Types].xml',
+      data: encoder.encode(`${xmlHeader}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`),
+    },
+    {
+      name: '_rels/.rels',
+      data: encoder.encode(`${xmlHeader}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    },
+    {
+      name: 'xl/workbook.xml',
+      data: encoder.encode(`${xmlHeader}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Opérations" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      data: encoder.encode(`${xmlHeader}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`),
+    },
+    {
+      name: 'xl/worksheets/sheet1.xml',
+      data: encoder.encode(sheetXml(operationRows(ops))),
+    },
+  ];
+  return zipBuild(files);
+}
+
+function exportXlsx() {
   const ops = getFilteredOperations();
   if (ops.length === 0) {
     alert('Aucune opération à exporter avec les filtres actuels.');
     return;
   }
-  const blob = new Blob([buildCsv(ops)], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob([buildXlsx(ops)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `pulpogreen-operations-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = `pulpogreen-operations-${new Date().toISOString().slice(0, 10)}.xlsx`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -884,7 +1021,7 @@ function bindEvents() {
     }
     openWorkDialog();
   });
-  $('btn-export-csv').addEventListener('click', exportCsv);
+  $('btn-export-xlsx').addEventListener('click', exportXlsx);
   $('btn-add-plant').addEventListener('click', () => openPlantDialog());
   $('btn-add-zone').addEventListener('click', startZoneDraw);
   $('btn-add-path').addEventListener('click', startPathDraw);
