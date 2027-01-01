@@ -1,0 +1,31 @@
+{
+  "name": "pulpogreen",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PulpoGreen — entretien du jardin (application web + desktop Electron)",
+  "main": "desktop/main.js",
+  "scripts": {
+    "desktop": "electron .",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.pulpogreen.app",
+    "productName": "PulpoGreen",
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  }
+}
