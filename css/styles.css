@@ -419,3 +419,9 @@ dialog img {
   border: 2px solid #fff;
   border-radius: 50%;
 }
+
+.zone-node-marker {
+  background: rgba(43, 92, 170, 0.8);
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
