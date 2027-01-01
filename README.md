@@ -10,7 +10,7 @@ Webapp personnelle pour entretenir mon jardin.
 - **Référentiel d'espèces enrichissable** : pré-rempli avec **20 espèces méditerranéennes** (lavande, romarin, olivier, figuier...) chacune avec son **picto PNG** utilisé pour dessiner les plantes sur la carte ; nouvelles espèces ajoutables
 - **Plantes** : fiche avec nom, espèce (référentiel), zone (facultative), position GPS ou carte (facultative), commentaire (facultatif), photo ; liste filtrable par zone
 - **Zones & chemins** : zones dessinées sur la carte avec rattachement des plantes, allées traçables
-- **Carte du jardin** via le menu ☰ : zoom automatique sur la dernière zone travaillée à la réouverture
+- **Carte du jardin** via le menu ☰ : zoom automatique sur la dernière zone travaillée à la réouverture, **fond plan ou photo aérienne** (Esri, commutation par bouton, choix mémorisé)
 
 ## Stack technique
 
