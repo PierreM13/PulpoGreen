@@ -49,18 +49,20 @@ const state = {
   mapInitialized: false,
 };
 
-const map = L.map('map').setView([46.6, 2.4], 6);
+const map = L.map('map', { maxZoom: 22 }).setView([46.6, 2.4], 6);
 
 const BASEMAP_KEY = 'pulpogreen:basemap';
 const VISIBLE_PLAN_KEY = 'pulpogreen:visiblePlan';
 const REF_ZOOM = 18;
 
 const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
+  maxZoom: 22,
+  maxNativeZoom: 19,
   attribution: '&copy; contributeurs OpenStreetMap',
 });
 const aerialLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-  maxZoom: 19,
+  maxZoom: 22,
+  maxNativeZoom: 19,
   attribution: 'Fond aerial : Esri, Maxar, Earthstar Geographics',
 });
 
