@@ -146,6 +146,7 @@ function showView(view) {
   $('view-plants').hidden = view !== 'plants';
   $('view-manage').hidden = view !== 'manage';
   $('view-ref').hidden = view !== 'ref';
+  $('view-backup').hidden = view !== 'backup';
   $('view-map').hidden = view !== 'map';
   $('main-menu').hidden = true;
   if (view === 'map') {
@@ -428,13 +429,68 @@ function zipBuild(entries) {
   return result;
 }
 
-function buildXlsx(ops) {
+function workbookSheets(refs) {
+  const allOps = [...state.works].sort((a, b) => b.date.localeCompare(a.date));
+  return [
+    { name: 'Vue opérations', rows: operationRows(allOps) },
+    {
+      name: 'Opérations',
+      rows: [
+        ['ID', 'PlanteID', 'Type', 'Date', 'Saison', 'Commentaire', 'CreéeLe'],
+        ...allOps.map((op) => [op.id, op.plantId, op.type, op.date, op.season || seasonOfDate(op.date), op.note || '', op.createdAt || '']),
+      ],
+    },
+    {
+      name: 'Plantes',
+      rows: [
+        ['ID', 'Nom', 'EspeceID', 'Espece', 'ZoneID', 'Commentaire', 'Latitude', 'Longitude', 'Photo', 'CreéeLe'],
+        ...state.plants.map((p) => [
+          p.id, p.name, p.speciesId || '', p.species || '', p.zoneId || '', p.comment || '',
+          p.lat ?? '', p.lng ?? '', refs ? (refs.photoRefs.get(p.id) || '') : '', p.createdAt || '',
+        ]),
+      ],
+    },
+    {
+      name: 'Zones',
+      rows: [
+        ['ID', 'Nom', 'Points', 'CreéeLe'],
+        ...state.zones.map((z) => [z.id, z.name, JSON.stringify(z.points), z.createdAt || '']),
+      ],
+    },
+    {
+      name: 'Chemins',
+      rows: [
+        ['ID', 'Nom', 'Points', 'CreéeLe'],
+        ...state.paths.map((p) => [p.id, p.name, JSON.stringify(p.points), p.createdAt || '']),
+      ],
+    },
+    {
+      name: 'Espèces',
+      rows: [
+        ['ID', 'Nom', 'Picto'],
+        ...state.species.map((s) => [s.id, s.name, refs ? (refs.pictoRefs.get(s.id) || '') : '']),
+      ],
+    },
+    {
+      name: 'TypesOperations',
+      rows: [
+        ['ID', 'Nom'],
+        ...state.optypes.map((t) => [t.id, t.name]),
+      ],
+    },
+  ];
+}
+
+function buildXlsxSheets(sheets) {
   const encoder = new TextEncoder();
   const xmlHeader = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const sheetOverrides = sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
+  const sheetEls = sheets.map((s, i) => `<sheet name="${xmlEscape(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('');
+  const relEls = sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('');
   const files = [
     {
       name: '[Content_Types].xml',
-      data: encoder.encode(`${xmlHeader}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`),
+      data: encoder.encode(`${xmlHeader}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheetOverrides}</Types>`),
     },
     {
       name: '_rels/.rels',
@@ -442,35 +498,227 @@ function buildXlsx(ops) {
     },
     {
       name: 'xl/workbook.xml',
-      data: encoder.encode(`${xmlHeader}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Opérations" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+      data: encoder.encode(`${xmlHeader}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetEls}</sheets></workbook>`),
     },
     {
       name: 'xl/_rels/workbook.xml.rels',
-      data: encoder.encode(`${xmlHeader}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`),
+      data: encoder.encode(`${xmlHeader}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relEls}</Relationships>`),
     },
-    {
-      name: 'xl/worksheets/sheet1.xml',
-      data: encoder.encode(sheetXml(operationRows(ops))),
-    },
+    ...sheets.map((s, i) => ({
+      name: `xl/worksheets/sheet${i + 1}.xml`,
+      data: encoder.encode(sheetXml(s.rows)),
+    })),
   ];
   return zipBuild(files);
 }
 
-function exportXlsx() {
-  const ops = getFilteredOperations();
-  if (ops.length === 0) {
-    alert('Aucune opération à exporter avec les filtres actuels.');
-    return;
-  }
-  const blob = new Blob([buildXlsx(ops)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `pulpogreen-operations-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+function exportXlsx() {
+  const blob = new Blob([buildXlsxSheets(workbookSheets(null))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  downloadBlob(blob, `pulpogreen-donnees-${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+function dataUrlToBytes(dataUrl) {
+  const [meta, base64] = dataUrl.split(',');
+  const mime = /data:([^;]+)/.exec(meta)[1];
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return { bytes, mime };
+}
+
+function bytesToDataUrl(bytes, mime) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
+function collectMedia() {
+  const media = [];
+  const photoRefs = new Map();
+  const pictoRefs = new Map();
+  for (const plant of state.plants) {
+    if (!plant.photo) continue;
+    const { bytes, mime } = dataUrlToBytes(plant.photo);
+    const fileName = `${plant.id}.${mime.includes('png') ? 'png' : 'jpg'}`;
+    media.push({ path: `media/photos/${fileName}`, bytes });
+    photoRefs.set(plant.id, fileName);
+  }
+  for (const sp of state.species) {
+    if (!sp.pictogram) continue;
+    if (sp.pictogram.startsWith('data:')) {
+      const { bytes } = dataUrlToBytes(sp.pictogram);
+      const fileName = `${sp.id}.png`;
+      media.push({ path: `media/pictos/${fileName}`, bytes });
+      pictoRefs.set(sp.id, fileName);
+    } else {
+      pictoRefs.set(sp.id, sp.pictogram);
+    }
+  }
+  return { media, photoRefs, pictoRefs };
+}
+
+function buildBackupBytes() {
+  const refs = collectMedia();
+  const entries = [
+    { name: 'pulpogreen-backup.xlsx', data: buildXlsxSheets(workbookSheets(refs)) },
+    ...refs.media.map((m) => ({ name: m.path, data: m.bytes })),
+  ];
+  return zipBuild(entries);
+}
+
+function exportBackup() {
+  const blob = new Blob([buildBackupBytes()], { type: 'application/zip' });
+  downloadBlob(blob, `pulpogreen-backup-${new Date().toISOString().slice(0, 10)}.zip`);
+}
+
+function readZip(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= 0; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error('Archive ZIP invalide');
+  const count = view.getUint16(eocd + 10, true);
+  const decoder = new TextDecoder();
+  const files = new Map();
+  let p = view.getUint32(eocd + 16, true);
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(p, true) !== 0x02014b50) throw new Error('Centrale ZIP invalide');
+    const method = view.getUint16(p + 10, true);
+    const compressedSize = view.getUint32(p + 20, true);
+    const nameLen = view.getUint16(p + 28, true);
+    const extraLen = view.getUint16(p + 30, true);
+    const commentLen = view.getUint16(p + 32, true);
+    const localOffset = view.getUint32(p + 42, true);
+    const name = decoder.decode(bytes.subarray(p + 46, p + 46 + nameLen));
+    if (method !== 0) throw new Error(`Compression non supportée : ${name}`);
+    const dataStart = localOffset + 30 + view.getUint16(localOffset + 26, true) + view.getUint16(localOffset + 28, true);
+    files.set(name, bytes.subarray(dataStart, dataStart + compressedSize));
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return files;
+}
+
+function colNameToIndex(letters) {
+  let n = 0;
+  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+
+function parseSheetRows(xmlText) {
+  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+  const rows = [];
+  for (const rowEl of doc.getElementsByTagName('row')) {
+    const cells = [];
+    for (const c of rowEl.getElementsByTagName('c')) {
+      const colIndex = colNameToIndex(c.getAttribute('r').replace(/[0-9]/g, ''));
+      const tEls = c.getElementsByTagName('t');
+      const vEls = c.getElementsByTagName('v');
+      cells[colIndex] = tEls.length ? tEls[0].textContent : (vEls.length ? vEls[0].textContent : '');
+    }
+    const row = [];
+    for (let i = 0; i < cells.length; i++) row[i] = cells[i] ?? '';
+    rows.push(row);
+  }
+  return rows;
+}
+
+function parseXlsx(xlsxBytes) {
+  const files = readZip(xlsxBytes);
+  const decoder = new TextDecoder();
+  const wbDoc = new DOMParser().parseFromString(decoder.decode(files.get('xl/workbook.xml')), 'application/xml');
+  const relsDoc = new DOMParser().parseFromString(decoder.decode(files.get('xl/_rels/workbook.xml.rels')), 'application/xml');
+  const relMap = {};
+  for (const rel of relsDoc.getElementsByTagName('Relationship')) {
+    relMap[rel.getAttribute('Id')] = rel.getAttribute('Target');
+  }
+  const sheets = {};
+  for (const s of wbDoc.getElementsByTagName('sheet')) {
+    const target = relMap[s.getAttribute('r:id')];
+    sheets[s.getAttribute('name')] = parseSheetRows(decoder.decode(files.get(`xl/${target}`)));
+  }
+  return sheets;
+}
+
+function rowsToObjects(rows) {
+  const header = rows[0] || [];
+  return rows.slice(1).map((r) => Object.fromEntries(header.map((h, i) => [h, r[i] ?? ''])));
+}
+
+async function restoreBackup(bytes) {
+  const outer = readZip(bytes);
+  const xlsxName = [...outer.keys()].find((n) => n.endsWith('.xlsx'));
+  if (!xlsxName) throw new Error('Aucun fichier Excel dans la sauvegarde');
+  const sheets = parseXlsx(outer.get(xlsxName));
+  for (const name of ['Opérations', 'Plantes', 'Zones', 'Chemins', 'Espèces', 'TypesOperations']) {
+    if (!sheets[name]) throw new Error(`Feuille manquante : ${name}`);
+  }
+  const mediaUrl = (path, mime) => {
+    const data = outer.get(path);
+    return data ? bytesToDataUrl(data, mime) : null;
+  };
+  const mediaMime = (fileName) => (fileName.endsWith('.png') ? 'image/png' : 'image/jpeg');
+  const plants = rowsToObjects(sheets['Plantes']).map((r) => ({
+    id: r['ID'],
+    name: r['Nom'],
+    speciesId: r['EspeceID'] || null,
+    species: r['Espece'] || '',
+    zoneId: r['ZoneID'] || null,
+    comment: r['Commentaire'] || '',
+    lat: r['Latitude'] ? Number(r['Latitude']) : null,
+    lng: r['Longitude'] ? Number(r['Longitude']) : null,
+    photo: r['Photo'] ? mediaUrl(`media/photos/${r['Photo']}`, mediaMime(r['Photo'])) : null,
+    createdAt: r['CreéeLe'] || new Date().toISOString(),
+  }));
+  const works = rowsToObjects(sheets['Opérations']).map((r) => ({
+    id: r['ID'],
+    plantId: r['PlanteID'],
+    type: r['Type'],
+    date: r['Date'],
+    season: r['Saison'],
+    note: r['Commentaire'] || '',
+    createdAt: r['CreéeLe'] || new Date().toISOString(),
+  }));
+  const zones = rowsToObjects(sheets['Zones']).map((r) => ({
+    id: r['ID'], name: r['Nom'], points: JSON.parse(r['Points']), createdAt: r['CreéeLe'] || new Date().toISOString(),
+  }));
+  const paths = rowsToObjects(sheets['Chemins']).map((r) => ({
+    id: r['ID'], name: r['Nom'], points: JSON.parse(r['Points']), createdAt: r['CreéeLe'] || new Date().toISOString(),
+  }));
+  const species = rowsToObjects(sheets['Espèces']).map((r) => ({
+    id: r['ID'],
+    name: r['Nom'],
+    pictogram: r['Picto']
+      ? (r['Picto'].startsWith('assets/') ? r['Picto'] : mediaUrl(`media/pictos/${r['Picto']}`, 'image/png'))
+      : null,
+  }));
+  const optypes = rowsToObjects(sheets['TypesOperations']).map((r) => ({ id: r['ID'], name: r['Nom'] }));
+  for (const store of ['plants', 'works', 'paths', 'zones', 'species', 'optypes']) {
+    for (const item of await PulpoDB.getAll(store)) {
+      await PulpoDB.remove(store, item.id);
+    }
+  }
+  for (const p of plants) await PulpoDB.put('plants', p);
+  for (const w of works) await PulpoDB.put('works', w);
+  for (const z of zones) await PulpoDB.put('zones', z);
+  for (const p of paths) await PulpoDB.put('paths', p);
+  for (const s of species) await PulpoDB.put('species', s);
+  for (const t of optypes) await PulpoDB.put('optypes', t);
+  await loadData();
 }
 
 function renderZoneFilter() {
@@ -1011,6 +1259,7 @@ function bindEvents() {
   $('menu-plants').addEventListener('click', () => showView('plants'));
   $('menu-manage').addEventListener('click', () => showView('manage'));
   $('menu-ref').addEventListener('click', () => showView('ref'));
+  $('menu-backup').addEventListener('click', () => showView('backup'));
   $('menu-map').addEventListener('click', () => showView('map'));
 
   $('btn-add-work').addEventListener('click', () => {
@@ -1022,6 +1271,20 @@ function bindEvents() {
     openWorkDialog();
   });
   $('btn-export-xlsx').addEventListener('click', exportXlsx);
+  $('btn-export-backup').addEventListener('click', exportBackup);
+  $('btn-import-backup').addEventListener('click', () => $('import-backup-file').click());
+  $('import-backup-file').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!confirm('Importer cette sauvegarde va REMPLACER toutes les données actuelles. Continuer ?')) return;
+    try {
+      await restoreBackup(new Uint8Array(await file.arrayBuffer()));
+      alert('Sauvegarde importée avec succès.');
+    } catch (e) {
+      alert(`Import impossible : ${e.message}`);
+    }
+  });
   $('btn-add-plant').addEventListener('click', () => openPlantDialog());
   $('btn-add-zone').addEventListener('click', startZoneDraw);
   $('btn-add-path').addEventListener('click', startPathDraw);
