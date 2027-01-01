@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="css/styles.css?v=20270101-1133">
+  <link rel="stylesheet" href="css/styles.css?v=20270101-1512">
 </head>
 <body>
   <header class="app-header">
@@ -20,6 +20,7 @@
     <button id="menu-plants" type="button">Plantes</button>
     <button id="menu-manage" type="button">Zones &amp; chemins</button>
     <button id="menu-ref" type="button">Référentiels</button>
+    <button id="menu-backup" type="button">Sauvegarde</button>
     <button id="menu-map" type="button">Carte du jardin</button>
   </nav>
 
@@ -27,7 +28,7 @@
     <div id="view-operations" class="view page">
       <section>
         <h2>Opérations <span class="section-actions">
-          <button id="btn-export-xlsx" type="button" class="section-btn" title="Exporter les opérations visibles au format Excel (.xlsx)">⬇ Excel</button>
+          <button id="btn-export-xlsx" type="button" class="section-btn" title="Exporter toutes les données au format Excel (.xlsx)">⬇ Excel</button>
           <button id="btn-add-work" type="button" class="section-btn">＋ Ajouter</button>
         </span></h2>
         <div class="filters-row">
@@ -102,6 +103,18 @@
           <button type="submit">Ajouter</button>
         </form>
         <p><small>Le picto PNG est optionnel : il sert à dessiner l'espèce sur la carte.</small></p>
+      </section>
+    </div>
+    <div id="view-backup" class="view page" hidden>
+      <section>
+        <h2>Sauvegarde</h2>
+        <p>Exportez une sauvegarde complète : toutes les données dans un classeur Excel (vue des opérations, opérations, plantes, zones, chemins, espèces, types) avec les photos et pictos, ou restaurez une sauvegarde précédemment exportée.</p>
+        <div class="dialog-actions">
+          <button id="btn-export-backup" type="button">⬇ Exporter la sauvegarde</button>
+          <button id="btn-import-backup" type="button">⬆ Importer une sauvegarde</button>
+          <input id="import-backup-file" type="file" accept=".zip" hidden>
+        </div>
+        <p><small>L'import remplace toutes les données actuelles de l'application par celles de la sauvegarde.</small></p>
       </section>
     </div>
     <div id="view-map" class="view" hidden>
@@ -207,7 +220,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="js/db.js?v=20270101-1133"></script>
-  <script src="js/app.js?v=20270101-1133"></script>
+  <script src="js/db.js?v=20270101-1512"></script>
+  <script src="js/app.js?v=20270101-1512"></script>
 </body>
 </html>
