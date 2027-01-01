@@ -1,7 +1,6 @@
 const path = require('path');
 const { app, BrowserWindow, ipcMain } = require('electron');
 const { createDb, STORES } = require('./sqlite-db');
-
 let db = null;
 
 function createWindow() {

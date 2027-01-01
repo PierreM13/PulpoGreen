@@ -32,6 +32,8 @@ const state = {
   zones: [],
   optypes: [],
   species: [],
+  plans: [],
+  planDraft: null,
   view: 'operations',
   mode: null,
   pickedPosition: null,
@@ -48,6 +50,8 @@ const state = {
 const map = L.map('map').setView([46.6, 2.4], 6);
 
 const BASEMAP_KEY = 'pulpogreen:basemap';
+const VISIBLE_PLAN_KEY = 'pulpogreen:visiblePlan';
+const REF_ZOOM = 18;
 
 const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
@@ -158,6 +162,124 @@ function readPictogram(file) {
     reader.readAsDataURL(file);
   });
 }
+
+function fitSimilarity(pixels, projected) {
+  const n = pixels.length;
+  if (n < 2) throw new Error('Au moins deux points de recalage sont nécessaires');
+  let pxBar = 0;
+  let pyBar = 0;
+  let qxBar = 0;
+  let qyBar = 0;
+  for (let i = 0; i < n; i++) {
+    pxBar += pixels[i].x;
+    pyBar += pixels[i].y;
+    qxBar += projected[i].x;
+    qyBar += projected[i].y;
+  }
+  pxBar /= n;
+  pyBar /= n;
+  qxBar /= n;
+  qyBar /= n;
+  let A = 0;
+  let B = 0;
+  let D = 0;
+  for (let i = 0; i < n; i++) {
+    const px = pixels[i].x - pxBar;
+    const py = pixels[i].y - pyBar;
+    const qx = projected[i].x - qxBar;
+    const qy = projected[i].y - qyBar;
+    A += px * qx + py * qy;
+    B += px * qy - py * qx;
+    D += px * px + py * py;
+  }
+  if (D === 0) throw new Error('Points de recalage dégénérés');
+  const sc = A / D;
+  const ss = B / D;
+  return {
+    sc,
+    ss,
+    tx: qxBar - (sc * pxBar - ss * pyBar),
+    ty: qyBar - (ss * pxBar + sc * pyBar),
+  };
+}
+
+function applyTransform(t, px, py) {
+  return { x: t.sc * px - t.ss * py + t.tx, y: t.ss * px + t.sc * py + t.ty };
+}
+
+function readPlanImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 2048 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const isPng = file.type === 'image/png';
+        resolve({
+          dataUrl: canvas.toDataURL(isPng ? 'image/png' : 'image/jpeg', 0.9),
+          width: canvas.width,
+          height: canvas.height,
+        });
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+const planOverlay = {
+  img: null,
+  transform: null,
+  width: 0,
+  height: 0,
+  show(plan) {
+    this.hide();
+    const img = document.createElement('img');
+    img.src = plan.image;
+    img.width = plan.width;
+    img.height = plan.height;
+    img.style.position = 'absolute';
+    img.style.left = '0';
+    img.style.top = '0';
+    img.style.transformOrigin = '0 0';
+    img.style.pointerEvents = 'none';
+    map.getPanes().overlayPane.appendChild(img);
+    this.img = img;
+    this.transform = plan.transform;
+    this.width = plan.width;
+    this.height = plan.height;
+    this.update();
+  },
+  hide() {
+    if (this.img) this.img.remove();
+    this.img = null;
+    this.transform = null;
+  },
+  update() {
+    if (!this.img || !this.transform) return;
+    const t = this.transform;
+    const corner = (px, py) => {
+      const q = applyTransform(t, px, py);
+      return map.latLngToLayerPoint(map.unproject(L.point(q.x, q.y), REF_ZOOM));
+    };
+    const s00 = corner(0, 0);
+    const s10 = corner(this.width, 0);
+    const s01 = corner(0, this.height);
+    const a = (s10.x - s00.x) / this.width;
+    const b = (s10.y - s00.y) / this.width;
+    const c = (s01.x - s00.x) / this.height;
+    const d = (s01.y - s00.y) / this.height;
+    this.img.style.transform = `matrix(${a},${b},${c},${d},${s00.x},${s00.y})`;
+  },
+};
+
+map.on('move zoom resize viewreset moveend zoomend', () => planOverlay.update());
 
 function showView(view) {
   state.view = view;
@@ -497,6 +619,19 @@ function workbookSheets(refs) {
         ...state.optypes.map((t) => [t.id, t.name]),
       ],
     },
+    {
+      name: 'Plans',
+      rows: [
+        ['ID', 'Nom', 'Largeur', 'Hauteur', 'Points', 'Transform', 'Image', 'CreéeLe'],
+        ...state.plans.map((p) => [
+          p.id, p.name, p.width, p.height,
+          JSON.stringify(p.points),
+          p.transform ? JSON.stringify(p.transform) : '',
+          refs ? (refs.planRefs.get(p.id) || '') : '',
+          p.createdAt || '',
+        ]),
+      ],
+    },
   ];
 }
 
@@ -566,6 +701,7 @@ function collectMedia() {
   const media = [];
   const photoRefs = new Map();
   const pictoRefs = new Map();
+  const planRefs = new Map();
   for (const plant of state.plants) {
     if (!plant.photo) continue;
     const { bytes, mime } = dataUrlToBytes(plant.photo);
@@ -584,7 +720,14 @@ function collectMedia() {
       pictoRefs.set(sp.id, sp.pictogram);
     }
   }
-  return { media, photoRefs, pictoRefs };
+  for (const plan of state.plans) {
+    if (!plan.image) continue;
+    const { bytes, mime } = dataUrlToBytes(plan.image);
+    const fileName = `${plan.id}.${mime.includes('png') ? 'png' : 'jpg'}`;
+    media.push({ path: `media/plans/${fileName}`, bytes });
+    planRefs.set(plan.id, fileName);
+  }
+  return { media, photoRefs, pictoRefs, planRefs };
 }
 
 function buildBackupBytes() {
@@ -683,7 +826,7 @@ async function restoreBackup(bytes) {
   const xlsxName = [...outer.keys()].find((n) => n.endsWith('.xlsx'));
   if (!xlsxName) throw new Error('Aucun fichier Excel dans la sauvegarde');
   const sheets = parseXlsx(outer.get(xlsxName));
-  for (const name of ['Opérations', 'Plantes', 'Zones', 'Chemins', 'Espèces', 'TypesOperations']) {
+  for (const name of ['Opérations', 'Plantes', 'Zones', 'Chemins', 'Espèces', 'TypesOperations', 'Plans']) {
     if (!sheets[name]) throw new Error(`Feuille manquante : ${name}`);
   }
   const mediaUrl = (path, mime) => {
@@ -726,7 +869,17 @@ async function restoreBackup(bytes) {
       : null,
   }));
   const optypes = rowsToObjects(sheets['TypesOperations']).map((r) => ({ id: r['ID'], name: r['Nom'] }));
-  for (const store of ['plants', 'works', 'paths', 'zones', 'species', 'optypes']) {
+  const plans = rowsToObjects(sheets['Plans']).map((r) => ({
+    id: r['ID'],
+    name: r['Nom'],
+    width: Number(r['Largeur']),
+    height: Number(r['Hauteur']),
+    points: JSON.parse(r['Points']),
+    transform: r['Transform'] ? JSON.parse(r['Transform']) : null,
+    image: r['Image'] ? mediaUrl(`media/plans/${r['Image']}`, mediaMime(r['Image'])) : null,
+    createdAt: r['CreéeLe'] || new Date().toISOString(),
+  }));
+  for (const store of ['plants', 'works', 'paths', 'zones', 'species', 'optypes', 'plans']) {
     for (const item of await PulpoDB.getAll(store)) {
       await PulpoDB.remove(store, item.id);
     }
@@ -737,6 +890,7 @@ async function restoreBackup(bytes) {
   for (const p of paths) await PulpoDB.put('paths', p);
   for (const s of species) await PulpoDB.put('species', s);
   for (const t of optypes) await PulpoDB.put('optypes', t);
+  for (const p of plans) await PulpoDB.put('plans', p);
   await loadData();
 }
 
@@ -898,6 +1052,135 @@ function renderSpecies() {
   }
 }
 
+function renderPlanList() {
+  const list = $('plan-list');
+  list.innerHTML = '';
+  if (state.plans.length === 0) {
+    const li = document.createElement('li');
+    li.textContent = 'Aucun plan topographique.';
+    list.appendChild(li);
+    return;
+  }
+  const visibleId = localStorage.getItem(VISIBLE_PLAN_KEY);
+  for (const plan of state.plans) {
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = plan.name;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'item-actions';
+    toggle.textContent = visibleId === plan.id ? 'Masquer' : 'Afficher';
+    toggle.addEventListener('click', () => {
+      if (localStorage.getItem(VISIBLE_PLAN_KEY) === plan.id) hidePlan();
+      else showPlan(plan.id);
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'item-actions';
+    remove.textContent = 'Supprimer';
+    remove.addEventListener('click', () => deletePlan(plan));
+    li.append(label, toggle, remove);
+    list.appendChild(li);
+  }
+}
+
+function showPlan(planId) {
+  const plan = state.plans.find((p) => p.id === planId);
+  if (!plan || !plan.transform) return;
+  planOverlay.show(plan);
+  localStorage.setItem(VISIBLE_PLAN_KEY, planId);
+  renderPlanList();
+}
+
+function hidePlan() {
+  planOverlay.hide();
+  localStorage.removeItem(VISIBLE_PLAN_KEY);
+  renderPlanList();
+}
+
+async function deletePlan(plan) {
+  if (!confirm(`Supprimer le plan « ${plan.name} » ?`)) return;
+  await PulpoDB.remove('plans', plan.id);
+  if (localStorage.getItem(VISIBLE_PLAN_KEY) === plan.id) hidePlan();
+  await loadData();
+}
+
+function updatePlanDraftUI() {
+  const draft = state.planDraft;
+  const preview = $('plan-preview');
+  preview.hidden = !draft;
+  if (draft) preview.src = draft.dataUrl;
+  const pointsList = $('plan-points');
+  pointsList.innerHTML = '';
+  if (draft) {
+    for (let i = 0; i < draft.points.length; i++) {
+      const li = document.createElement('li');
+      const p = draft.points[i];
+      li.textContent = `Point ${i + 1} : image (${Math.round(p.px)}, ${Math.round(p.py)}) → carte (${p.lat.toFixed(5)}, ${p.lng.toFixed(5)})`;
+      pointsList.appendChild(li);
+    }
+  }
+  $('btn-plan-georef').hidden = !draft || draft.points.length < 2;
+  $('plan-hint').textContent = !draft
+    ? ''
+    : draft.pendingPixel
+      ? `Point ${draft.points.length + 1} : cliquez sur la carte à l'endroit correspondant`
+      : draft.points.length >= 2
+        ? 'Points calés : géoréférez, ou ajoutez un point de recalage pour affiner'
+        : 'Cliquez sur un point de repère sur l\'image du plan';
+}
+
+async function importPlanImage(file) {
+  const img = await readPlanImage(file);
+  state.planDraft = {
+    name: file.name,
+    dataUrl: img.dataUrl,
+    width: img.width,
+    height: img.height,
+    points: [],
+    pendingPixel: null,
+  };
+  updatePlanDraftUI();
+}
+
+function pickPlanPixel(event) {
+  const draft = state.planDraft;
+  if (!draft) return;
+  const rect = $('plan-preview').getBoundingClientRect();
+  const px = ((event.clientX - rect.left) / rect.width) * draft.width;
+  const py = ((event.clientY - rect.top) / rect.height) * draft.height;
+  draft.pendingPixel = { px, py };
+  setMode('plan', `Point ${draft.points.length + 1} : cliquez sur la carte à l'endroit correspondant`);
+  updatePlanDraftUI();
+}
+
+async function georeferenceDraft() {
+  const draft = state.planDraft;
+  if (!draft || draft.points.length < 2) return;
+  const pixels = draft.points.map((p) => ({ x: p.px, y: p.py }));
+  const projected = draft.points.map((p) => {
+    const q = map.project([p.lat, p.lng], REF_ZOOM);
+    return { x: q.x, y: q.y };
+  });
+  const transform = fitSimilarity(pixels, projected);
+  const plan = {
+    id: crypto.randomUUID(),
+    name: draft.name,
+    image: draft.dataUrl,
+    width: draft.width,
+    height: draft.height,
+    points: draft.points,
+    transform,
+    createdAt: new Date().toISOString(),
+  };
+  await PulpoDB.put('plans', plan);
+  state.planDraft = null;
+  setMode(null);
+  await loadData();
+  updatePlanDraftUI();
+  showPlan(plan.id);
+}
+
 function openPlantDetail(plantId) {
   const plant = state.plants.find((p) => p.id === plantId);
   if (!plant) return;
@@ -1022,6 +1305,7 @@ async function loadData() {
   state.zones = await PulpoDB.getAll('zones');
   state.optypes = await PulpoDB.getAll('optypes');
   state.species = await PulpoDB.getAll('species');
+  state.plans = await PulpoDB.getAll('plans');
   await migrateReferentials();
   renderMap();
   renderOpZoneFilter();
@@ -1032,6 +1316,7 @@ async function loadData() {
   renderPathList();
   renderOptypes();
   renderSpecies();
+  renderPlanList();
 }
 
 function updatePlantPhotoPreview() {
@@ -1308,9 +1593,30 @@ function bindEvents() {
   $('btn-add-zone').addEventListener('click', startZoneDraw);
   $('btn-add-path').addEventListener('click', startPathDraw);
   $('btn-finish-draw').addEventListener('click', finishDraw);
+  $('btn-plan').addEventListener('click', () => {
+    $('plan-panel').hidden = !$('plan-panel').hidden;
+    renderPlanList();
+    updatePlanDraftUI();
+  });
+  $('btn-plan-close').addEventListener('click', () => {
+    if (state.mode === 'plan') setMode(null);
+    $('plan-panel').hidden = true;
+  });
+  $('plan-file').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    await importPlanImage(file);
+  });
+  $('plan-preview').addEventListener('click', pickPlanPixel);
+  $('btn-plan-georef').addEventListener('click', georeferenceDraft);
 
   $('btn-cancel-mode').addEventListener('click', () => {
-    if (state.mode === 'plant' && state.pickReturnToPlantDialog) {
+    if (state.mode === 'plan') {
+      if (state.planDraft) state.planDraft.pendingPixel = null;
+      setMode(null);
+      updatePlanDraftUI();
+    } else if (state.mode === 'plant' && state.pickReturnToPlantDialog) {
       state.pickReturnToPlantDialog = false;
       setMode(null);
       showView('plants');
@@ -1379,7 +1685,14 @@ function bindEvents() {
 
   map.on('click', (event) => {
     const latlng = [event.latlng.lat, event.latlng.lng];
-    if (state.mode === 'plant') {
+    if (state.mode === 'plan') {
+      if (!state.planDraft || !state.planDraft.pendingPixel) return;
+      const pending = state.planDraft.pendingPixel;
+      state.planDraft.points.push({ px: pending.px, py: pending.py, lat: latlng[0], lng: latlng[1] });
+      state.planDraft.pendingPixel = null;
+      setMode(null);
+      updatePlanDraftUI();
+    } else if (state.mode === 'plant') {
       state.pickedPosition = latlng;
       state.pickReturnToPlantDialog = false;
       updatePlantPositionLabel();
@@ -1424,4 +1737,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadData();
   bindEvents();
   applyBasemap();
+  const visiblePlanId = localStorage.getItem(VISIBLE_PLAN_KEY);
+  if (visiblePlanId && state.plans.some((p) => p.id === visiblePlanId)) {
+    planOverlay.show(state.plans.find((p) => p.id === visiblePlanId));
+  }
+  renderPlanList();
 });
