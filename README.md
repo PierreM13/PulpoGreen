@@ -9,7 +9,7 @@ Webapp personnelle pour entretenir mon jardin.
 - **Types d'opérations enrichissables** : liste déroulante (arrosage, taille, binage, bouillie bordelaise...) ; nouveaux types ajoutables dans **Référentiels**
 - **Référentiel d'espèces enrichissable** : pré-rempli avec **20 espèces méditerranéennes** (lavande, romarin, olivier, figuier...) chacune avec son **picto PNG** utilisé pour dessiner les plantes sur la carte ; nouvelles espèces ajoutables
 - **Plantes** : fiche avec nom, espèce (référentiel), zone (facultative), position GPS ou carte (facultative), commentaire (facultatif), photo ; liste filtrable par zone
-- **Zones & chemins** : zones dessinées sur la carte avec rattachement des plantes, allées traçables
+- **Zones & chemins** : zones dessinées sur la carte avec rattachement des plantes, allées traçables, **édition des nœuds des zones et des chemins** (déplacement, ajout, enregistrer/annuler) avec barre d'édition compacte en bas d'écran
 - **Carte du jardin** via le menu ☰ : zoom automatique sur la dernière zone travaillée à la réouverture, **fond plan ou photo aérienne** (Esri, commutation par bouton, choix mémorisé)
 - **Plans topographiques géoréférencés** : importez un plan (relevé topo) et calez-le sur la carte en **2 points de recalage** pour le superposer aligné avec la réalité ; image agrandissable avec zoom, points recalables individuellement, marqueur déplaçable sur la carte ; affichage/masquage/suppression, inclus dans les sauvegardes
 

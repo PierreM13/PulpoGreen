@@ -39,7 +39,7 @@ const state = {
   pickedPosition: null,
   draftPath: [],
   draftZone: [],
-  zoneEdit: null,
+  geoEdit: null,
   currentPlantId: null,
   editingPlantId: null,
   pendingPlantPhoto: null,
@@ -329,8 +329,8 @@ function showView(view) {
 function setMode(mode, hint) {
   state.mode = mode;
   $('btn-cancel-mode').hidden = !mode;
-  $('btn-finish-draw').hidden = !(mode === 'path' || mode === 'zone' || mode === 'zone-edit');
-  $('btn-add-node').hidden = mode !== 'zone-edit';
+  $('btn-finish-draw').hidden = !(mode === 'path' || mode === 'zone' || mode === 'geo-edit');
+  $('btn-add-node').hidden = mode !== 'geo-edit';
   const hintEl = $('mode-hint');
   hintEl.hidden = !hint;
   $('mode-hint-text').textContent = hint || '';
@@ -990,7 +990,7 @@ function renderZoneList() {
     edit.type = 'button';
     edit.className = 'item-actions';
     edit.textContent = 'Nœuds';
-    edit.addEventListener('click', () => startZoneEdit(zone));
+    edit.addEventListener('click', () => startGeoEdit('zone', zone));
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'item-actions';
@@ -1018,6 +1018,11 @@ function renderPathList() {
       showView('map');
       map.fitBounds(L.polyline(path.points).getBounds());
     });
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'item-actions';
+    edit.textContent = 'Nœuds';
+    edit.addEventListener('click', () => startGeoEdit('path', path));
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'item-actions';
@@ -1027,7 +1032,7 @@ function renderPathList() {
       await PulpoDB.remove('paths', path.id);
       await loadData();
     });
-    li.append(label, remove);
+    li.append(label, edit, remove);
     list.appendChild(li);
   }
 }
@@ -1176,13 +1181,13 @@ function updatePlanDraftUI() {
   if (!draft) {
     $('plan-hint').textContent = '';
   } else if (draft.pendingLatLng) {
-    $('plan-hint').textContent = 'Glissez le marqueur pour ajuster la position, puis Valider';
+    $('plan-hint').textContent = 'Glissez le marqueur puis Valider';
   } else if (draft.pendingPixel) {
-    $('plan-hint').textContent = `Point ${draft.points.length + 1} : cliquez sur la carte à la position correspondante`;
+    $('plan-hint').textContent = `Point ${draft.points.length + 1} : cliquez sur la carte`;
   } else if (draft.points.length >= 2) {
     $('plan-hint').textContent = 'Points calés : géoréférez, ou ajoutez/recalez un point pour affiner';
   } else {
-    $('plan-hint').textContent = "Cliquez sur l image pour l agrandir, zoomer et choisir un point de repère";
+    $('plan-hint').textContent = "Cliquez sur l image pour zoomer et choisir un point";
   }
 }
 
@@ -1244,7 +1249,7 @@ function pickPlanPixel(event) {
   const py = ((event.clientY - rect.top) / rect.height) * draft.height;
   draft.pendingPixel = { px, py };
   $('plan-viewer').hidden = true;
-  setMode('plan', `Point ${draft.points.length + 1} : cliquez sur la carte à la position correspondante`);
+  setMode('plan', `Point ${draft.points.length + 1} : cliquez sur la carte`);
   updatePlanDraftUI();
 }
 
@@ -1454,7 +1459,7 @@ function pickPlantPositionOnMap() {
   state.pickPreviousPosition = state.pickedPosition;
   $('plant-dialog').close();
   showView('map');
-  setMode('plant', 'Tapez sur la carte pour positionner la plante');
+  setMode('plant', 'Tapez sur la carte');
 }
 
 function updateWorkSeasonInfo() {
@@ -1479,75 +1484,76 @@ function openWorkDialog(plant = null) {
   $('work-dialog').showModal();
 }
 
-function startZoneEdit(zone) {
+function startGeoEdit(kind, item) {
   state.drawReturnToList = true;
-  state.zoneEdit = {
-    zoneId: zone.id,
-    points: zone.points.map((p) => [p[0], p[1]]),
+  state.geoEdit = {
+    kind,
+    id: item.id,
+    points: item.points.map((p) => [p[0], p[1]]),
     markers: [],
-    polygon: null,
+    line: null,
   };
   showView('map');
-  renderZoneEdit();
-  setMode('zone-edit', 'Glissez les nœuds pour déplacer la zone, puis Enregistrer');
+  renderGeoEdit();
+  setMode('geo-edit', 'Déplacez les nœuds');
 }
 
-function renderZoneEdit() {
-  const edit = state.zoneEdit;
+function renderGeoEdit() {
+  const edit = state.geoEdit;
   if (!edit) return;
   draftLayer.clearLayers();
-  edit.polygon = L.polygon(edit.points, {
-    color: '#2d5a27',
-    weight: 3,
-    dashArray: '6 6',
-    fillOpacity: 0.1,
-  }).addTo(draftLayer);
+  const style = { color: '#2d5a27', weight: 3, dashArray: '6 6', fillOpacity: 0.1 };
+  edit.line = edit.kind === 'zone'
+    ? L.polygon(edit.points, style).addTo(draftLayer)
+    : L.polyline(edit.points, style).addTo(draftLayer);
   edit.markers = edit.points.map((latlng, i) => {
     const marker = L.marker(latlng, {
       draggable: true,
-      icon: L.divIcon({ className: 'zone-node-marker', iconSize: [14, 14], iconAnchor: [7, 7] }),
+      icon: L.divIcon({ className: 'geo-node-marker', iconSize: [14, 14], iconAnchor: [8, 8] }),
     }).addTo(draftLayer);
-    marker.on('drag', () => onZoneNodeDrag(i, marker));
-    marker.on('dragend', () => onZoneNodeDrag(i, marker));
+    marker.on('drag', () => onGeoNodeDrag(i, marker));
+    marker.on('dragend', () => onGeoNodeDrag(i, marker));
     return marker;
   });
 }
 
-function onZoneNodeDrag(i, marker) {
-  const edit = state.zoneEdit;
+function onGeoNodeDrag(i, marker) {
+  const edit = state.geoEdit;
   if (!edit) return;
   const ll = marker.getLatLng();
   edit.points[i] = [ll.lat, ll.lng];
-  if (edit.polygon) edit.polygon.setLatLngs(edit.points);
+  if (edit.line) edit.line.setLatLngs(edit.points);
 }
 
-function clearZoneEdit() {
-  state.zoneEdit = null;
+function clearGeoEdit() {
+  state.geoEdit = null;
   draftLayer.clearLayers();
 }
 
-async function saveZoneEdit() {
-  const edit = state.zoneEdit;
+async function saveGeoEdit() {
+  const edit = state.geoEdit;
   if (!edit) return;
-  if (edit.points.length < 3) {
-    alert('Une zone doit avoir au moins trois nœuds.');
+  const minPoints = edit.kind === 'zone' ? 3 : 2;
+  if (edit.points.length < minPoints) {
+    alert(`Il faut au moins ${minPoints} nœuds.`);
     return;
   }
-  const zone = state.zones.find((z) => z.id === edit.zoneId);
-  if (zone) {
-    zone.points = edit.points;
-    await PulpoDB.put('zones', zone);
+  const store = edit.kind === 'zone' ? 'zones' : 'paths';
+  const item = state[store].find((z) => z.id === edit.id);
+  if (item) {
+    item.points = edit.points;
+    await PulpoDB.put(store, item);
   }
   cancelMode();
   await loadData();
 }
 
-function addZoneNode() {
-  const edit = state.zoneEdit;
+function addGeoNode() {
+  const edit = state.geoEdit;
   if (!edit) return;
   const center = map.getCenter();
   edit.points.push([center.lat, center.lng]);
-  renderZoneEdit();
+  renderGeoEdit();
 }
 
 function startZoneDraw() {
@@ -1555,7 +1561,7 @@ function startZoneDraw() {
   state.draftZone = [];
   draftLayer.clearLayers();
   showView('map');
-  setMode('zone', 'Tapez les sommets de la zone sur la carte, puis « Enregistrer »');
+  setMode('zone', 'Tapez les sommets de la zone');
 }
 
 function startPathDraw() {
@@ -1563,13 +1569,13 @@ function startPathDraw() {
   state.draftPath = [];
   draftLayer.clearLayers();
   showView('map');
-  setMode('path', 'Tapez les points du chemin sur la carte, puis « Enregistrer »');
+  setMode('path', 'Tapez les points du chemin');
 }
 
 function finishDraw() {
   if (state.mode === 'zone') finishZone();
   else if (state.mode === 'path') finishPath();
-  else if (state.mode === 'zone-edit') saveZoneEdit();
+  else if (state.mode === 'geo-edit') saveGeoEdit();
 }
 
 function finishZone() {
@@ -1597,7 +1603,7 @@ function cancelMode() {
   state.draftZone = [];
   state.pickedPosition = null;
   state.pickReturnToPlantDialog = false;
-  clearZoneEdit();
+  clearGeoEdit();
   setMode(null);
   for (const dialog of document.querySelectorAll('dialog[open]')) {
     dialog.close();
@@ -1760,7 +1766,7 @@ function bindEvents() {
   $('btn-add-zone').addEventListener('click', startZoneDraw);
   $('btn-add-path').addEventListener('click', startPathDraw);
   $('btn-finish-draw').addEventListener('click', finishDraw);
-  $('btn-add-node').addEventListener('click', addZoneNode);
+  $('btn-add-node').addEventListener('click', addGeoNode);
   $('btn-plan').addEventListener('click', () => {
     $('plan-panel').hidden = !$('plan-panel').hidden;
     renderPlanList();
@@ -1911,7 +1917,7 @@ function bindEvents() {
         state.pickedPosition = [ll.lat, ll.lng];
         updatePlantPositionLabel();
       });
-      setMode('plant', 'Glissez le marqueur pour ajuster la position, puis Valider');
+      setMode('plant', 'Glissez le marqueur puis Valider');
       $('btn-pick-validate').hidden = false;
     } else if (state.mode === 'path') {
       state.draftPath.push(latlng);
