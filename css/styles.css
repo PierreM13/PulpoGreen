@@ -138,8 +138,18 @@ button:hover {
 }
 
 #map-toolbar {
-  padding: 0.5rem 0.8rem;
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
   background: var(--green-light);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+#map-toolbar button {
+  padding: 0.3rem 0.5rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 #map {
@@ -224,19 +234,32 @@ button:hover {
 
 .mode-hint {
   position: fixed;
-  bottom: 1rem;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 0;
+  left: 0;
+  right: 0;
   background: var(--green-dark);
   color: #fff;
-  padding: 0.5rem 1rem;
-  border-radius: 12px;
+  padding: 0.35rem 0.6rem;
   margin: 0;
   z-index: 1300;
   display: flex;
-  gap: 0.5rem;
+  gap: 0.4rem;
   align-items: center;
-  max-width: 92vw;
+}
+
+.mode-hint #mode-hint-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mode-hint button {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
 }
 
 dialog {
@@ -420,7 +443,7 @@ dialog img {
   border-radius: 50%;
 }
 
-.zone-node-marker {
+.geo-node-marker {
   background: rgba(43, 92, 170, 0.8);
   border: 2px solid #fff;
   border-radius: 50%;
