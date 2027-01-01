@@ -1,4 +1,13 @@
 const PulpoDB = (() => {
+  if (window.__pulpoDesktop) {
+    const api = window.__pulpoDesktop.db;
+    return {
+      getAll: (store) => api.getAll(store),
+      put: (store, value) => api.put(store, value),
+      remove: (store, id) => api.remove(store, id),
+      getByIndex: (store, index, value) => api.getByIndex(store, index, value),
+    };
+  }
   const DB_NAME = 'pulpogreen';
   const DB_VERSION = 3;
   let dbPromise = null;

@@ -29,3 +29,22 @@ et le dossier `/ (root)`.
 > Les données (plantes, opérations, zones, chemins, référentiels, photos) sont stockées dans le
 > navigateur : elles ne sont pas synchronisées entre appareils et sont perdues si les données de
 > navigation sont effacées.
+
+## Version desktop (Electron)
+
+La version web reste hébergée sur GitHub Pages. Une version desktop est aussi disponible pour
+**Windows, macOS et Linux**, **sans serveur** :
+
+```bash
+npm install
+npm run desktop   # lance l'application de bureau
+npm run dist      # génère les installateurs (electron-builder)
+```
+
+- Les données sont stockées **localement dans SQLite** (fichier `pulpogreen.db` dans le profil
+  utilisateur), via sql.js (SQLite en WebAssembly, aucune compilation native requise)
+- Pour construire les installateurs Windows (.nsis) et macOS (.dmg), lancez `npm run dist` sur les
+  machines correspondantes
+- **Migration depuis la version web** : page **Sauvegarde** → exportez la sauvegarde (ZIP) sur le
+  web, puis importez-la sur le desktop (les données et photos sont restaurées dans SQLite)
+- La carte a besoin d'Internet pour les tuiles OpenStreetMap ; le reste fonctionne hors ligne
