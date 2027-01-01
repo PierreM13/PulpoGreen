@@ -43,6 +43,7 @@ const state = {
   editingPlantId: null,
   pendingPlantPhoto: null,
   pickReturnToPlantDialog: false,
+  pickPreviousPosition: null,
   drawReturnToList: false,
   mapInitialized: false,
 };
@@ -281,6 +282,28 @@ const planOverlay = {
 
 map.on('move zoom resize viewreset moveend zoomend', () => planOverlay.update());
 
+let planViewerScale = 1;
+
+const pickMarker = {
+  marker: null,
+  show(latlng, onDrag) {
+    this.hide();
+    const marker = L.marker(latlng, {
+      draggable: true,
+      icon: L.divIcon({ className: 'pick-marker', iconSize: [16, 16], iconAnchor: [8, 8] }),
+    }).addTo(map);
+    marker.on('drag', () => onDrag(marker.getLatLng()));
+    marker.on('dragend', () => onDrag(marker.getLatLng()));
+    this.marker = marker;
+  },
+  hide() {
+    if (this.marker) {
+      map.removeLayer(this.marker);
+      this.marker = null;
+    }
+  },
+};
+
 function showView(view) {
   state.view = view;
   $('view-operations').hidden = view !== 'operations';
@@ -310,6 +333,8 @@ function setMode(mode, hint) {
   hintEl.hidden = !hint;
   $('mode-hint-text').textContent = hint || '';
   map.getContainer().style.cursor = mode ? 'crosshair' : '';
+  $('plan-panel').classList.toggle('picking', mode === 'plan');
+  $('btn-pick-validate').hidden = true;
 }
 
 function speciesOf(plant) {
@@ -1114,20 +1139,44 @@ function updatePlanDraftUI() {
   pointsList.innerHTML = '';
   if (draft) {
     for (let i = 0; i < draft.points.length; i++) {
-      const li = document.createElement('li');
       const p = draft.points[i];
-      li.textContent = `Point ${i + 1} : image (${Math.round(p.px)}, ${Math.round(p.py)}) → carte (${p.lat.toFixed(5)}, ${p.lng.toFixed(5)})`;
+      const li = document.createElement('li');
+      const text = document.createElement('span');
+      text.textContent = `Point ${i + 1} : image (${Math.round(p.px)}, ${Math.round(p.py)}) → carte (${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}) `;
+      const recal = document.createElement('button');
+      recal.type = 'button';
+      recal.className = 'item-actions';
+      recal.textContent = 'Recaler';
+      recal.addEventListener('click', () => {
+        draft.points.splice(i, 1);
+        updatePlanDraftUI();
+        openPlanViewer();
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'item-actions';
+      del.textContent = '✕';
+      del.addEventListener('click', () => {
+        draft.points.splice(i, 1);
+        updatePlanDraftUI();
+      });
+      li.append(text, recal, del);
       pointsList.appendChild(li);
     }
   }
   $('btn-plan-georef').hidden = !draft || draft.points.length < 2;
-  $('plan-hint').textContent = !draft
-    ? ''
-    : draft.pendingPixel
-      ? `Point ${draft.points.length + 1} : cliquez sur la carte à l'endroit correspondant`
-      : draft.points.length >= 2
-        ? 'Points calés : géoréférez, ou ajoutez un point de recalage pour affiner'
-        : 'Cliquez sur un point de repère sur l\'image du plan';
+  $('btn-pick-validate').hidden = !(draft && draft.pendingLatLng);
+  if (!draft) {
+    $('plan-hint').textContent = '';
+  } else if (draft.pendingLatLng) {
+    $('plan-hint').textContent = 'Glissez le marqueur pour ajuster la position, puis Valider';
+  } else if (draft.pendingPixel) {
+    $('plan-hint').textContent = `Point ${draft.points.length + 1} : cliquez sur la carte à la position correspondante`;
+  } else if (draft.points.length >= 2) {
+    $('plan-hint').textContent = 'Points calés : géoréférez, ou ajoutez/recalez un point pour affiner';
+  } else {
+    $('plan-hint').textContent = "Cliquez sur l image pour l agrandir, zoomer et choisir un point de repère";
+  }
 }
 
 async function importPlanImage(file) {
@@ -1143,14 +1192,52 @@ async function importPlanImage(file) {
   updatePlanDraftUI();
 }
 
+function openPlanViewer() {
+  const draft = state.planDraft;
+  if (!draft) return;
+  if (draft.pendingLatLng) commitPlanPoint();
+  $('plan-viewer-img').src = draft.dataUrl;
+  $('plan-viewer').hidden = false;
+  fitPlanViewer();
+}
+
+function fitPlanViewer() {
+  const draft = state.planDraft;
+  if (!draft) return;
+  const scroll = $('plan-viewer-scroll');
+  planViewerScale = Math.min(1, (scroll.clientWidth || draft.width) / draft.width);
+  applyPlanViewerScale();
+}
+
+function applyPlanViewerScale() {
+  const draft = state.planDraft;
+  if (!draft) return;
+  $('plan-viewer-img').style.width = `${draft.width * planViewerScale}px`;
+}
+
+function commitPlanPoint() {
+  const draft = state.planDraft;
+  if (!draft || !draft.pendingPixel || !draft.pendingLatLng) return;
+  draft.points.push({
+    px: draft.pendingPixel.px,
+    py: draft.pendingPixel.py,
+    lat: draft.pendingLatLng[0],
+    lng: draft.pendingLatLng[1],
+  });
+  draft.pendingPixel = null;
+  draft.pendingLatLng = null;
+  pickMarker.hide();
+}
+
 function pickPlanPixel(event) {
   const draft = state.planDraft;
   if (!draft) return;
-  const rect = $('plan-preview').getBoundingClientRect();
+  const rect = $('plan-viewer-img').getBoundingClientRect();
   const px = ((event.clientX - rect.left) / rect.width) * draft.width;
   const py = ((event.clientY - rect.top) / rect.height) * draft.height;
   draft.pendingPixel = { px, py };
-  setMode('plan', `Point ${draft.points.length + 1} : cliquez sur la carte à l'endroit correspondant`);
+  $('plan-viewer').hidden = true;
+  setMode('plan', `Point ${draft.points.length + 1} : cliquez sur la carte à la position correspondante`);
   updatePlanDraftUI();
 }
 
@@ -1357,6 +1444,7 @@ function openPlantDialog(plant = null) {
 
 function pickPlantPositionOnMap() {
   state.pickReturnToPlantDialog = true;
+  state.pickPreviousPosition = state.pickedPosition;
   $('plant-dialog').close();
   showView('map');
   setMode('plant', 'Tapez sur la carte pour positionner la plante');
@@ -1599,7 +1687,15 @@ function bindEvents() {
     updatePlanDraftUI();
   });
   $('btn-plan-close').addEventListener('click', () => {
-    if (state.mode === 'plan') setMode(null);
+    if (state.mode === 'plan') {
+      pickMarker.hide();
+      if (state.planDraft) {
+        state.planDraft.pendingPixel = null;
+        state.planDraft.pendingLatLng = null;
+      }
+      setMode(null);
+      updatePlanDraftUI();
+    }
     $('plan-panel').hidden = true;
   });
   $('plan-file').addEventListener('change', async (event) => {
@@ -1608,18 +1704,51 @@ function bindEvents() {
     if (!file) return;
     await importPlanImage(file);
   });
-  $('plan-preview').addEventListener('click', pickPlanPixel);
+  $('plan-preview').addEventListener('click', openPlanViewer);
+  $('plan-viewer-img').addEventListener('click', pickPlanPixel);
+  $('btn-plan-zoom-in').addEventListener('click', () => {
+    planViewerScale *= 1.5;
+    applyPlanViewerScale();
+  });
+  $('btn-plan-zoom-out').addEventListener('click', () => {
+    planViewerScale /= 1.5;
+    applyPlanViewerScale();
+  });
+  $('btn-plan-zoom-reset').addEventListener('click', fitPlanViewer);
+  $('btn-plan-viewer-close').addEventListener('click', () => {
+    $('plan-viewer').hidden = true;
+  });
+  $('btn-pick-validate').addEventListener('click', () => {
+    if (state.mode === 'plan') {
+      commitPlanPoint();
+      setMode(null);
+      updatePlanDraftUI();
+    } else if (state.mode === 'plant') {
+      pickMarker.hide();
+      setMode(null);
+      showView('plants');
+      updatePlantPositionLabel();
+      $('plant-dialog').showModal();
+    }
+  });
   $('btn-plan-georef').addEventListener('click', georeferenceDraft);
 
   $('btn-cancel-mode').addEventListener('click', () => {
     if (state.mode === 'plan') {
-      if (state.planDraft) state.planDraft.pendingPixel = null;
+      pickMarker.hide();
+      if (state.planDraft) {
+        state.planDraft.pendingPixel = null;
+        state.planDraft.pendingLatLng = null;
+      }
       setMode(null);
       updatePlanDraftUI();
     } else if (state.mode === 'plant' && state.pickReturnToPlantDialog) {
+      pickMarker.hide();
+      state.pickedPosition = state.pickPreviousPosition || null;
       state.pickReturnToPlantDialog = false;
       setMode(null);
       showView('plants');
+      updatePlantPositionLabel();
       $('plant-dialog').showModal();
     } else {
       cancelMode();
@@ -1686,19 +1815,24 @@ function bindEvents() {
   map.on('click', (event) => {
     const latlng = [event.latlng.lat, event.latlng.lng];
     if (state.mode === 'plan') {
-      if (!state.planDraft || !state.planDraft.pendingPixel) return;
-      const pending = state.planDraft.pendingPixel;
-      state.planDraft.points.push({ px: pending.px, py: pending.py, lat: latlng[0], lng: latlng[1] });
-      state.planDraft.pendingPixel = null;
-      setMode(null);
+      const draft = state.planDraft;
+      if (!draft || !draft.pendingPixel || draft.pendingLatLng) return;
+      draft.pendingLatLng = latlng;
+      pickMarker.show(latlng, (ll) => {
+        if (state.planDraft) state.planDraft.pendingLatLng = [ll.lat, ll.lng];
+        updatePlanDraftUI();
+      });
       updatePlanDraftUI();
     } else if (state.mode === 'plant') {
       state.pickedPosition = latlng;
       state.pickReturnToPlantDialog = false;
       updatePlantPositionLabel();
-      setMode(null);
-      showView('plants');
-      $('plant-dialog').showModal();
+      pickMarker.show(latlng, (ll) => {
+        state.pickedPosition = [ll.lat, ll.lng];
+        updatePlantPositionLabel();
+      });
+      setMode('plant', 'Glissez le marqueur pour ajuster la position, puis Valider');
+      $('btn-pick-validate').hidden = false;
     } else if (state.mode === 'path') {
       state.draftPath.push(latlng);
       draftLayer.clearLayers();
@@ -1723,7 +1857,10 @@ function bindEvents() {
   }
 
   $('plant-dialog').addEventListener('close', () => {
-    if (state.mode === 'plant' && !state.pickReturnToPlantDialog) setMode(null);
+    if (state.mode === 'plant') {
+      pickMarker.hide();
+      if (!state.pickReturnToPlantDialog) setMode(null);
+    }
   });
   $('zone-dialog').addEventListener('close', () => {
     if (state.mode === 'zone') cancelMode();
