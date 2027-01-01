@@ -6,7 +6,7 @@
   <title>PulpoGreen — Entretien du jardin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="assets/leaflet/leaflet.css">
-  <link rel="stylesheet" href="css/styles.css?v=20270101-1541">
+  <link rel="stylesheet" href="css/styles.css?v=20270101-1558">
 </head>
 <body>
   <header class="app-header">
@@ -120,6 +120,7 @@
       <div id="map-toolbar">
         <button id="btn-geolocate" type="button">Ma position</button>
         <button id="btn-basemap" type="button">🛰 Photo aérienne</button>
+        <button id="btn-plan" type="button">📐 Plan topo</button>
       </div>
       <div id="map"></div>
     </div>
@@ -130,6 +131,20 @@
     <button id="btn-finish-draw" type="button" hidden>Enregistrer</button>
     <button id="btn-cancel-mode" type="button">Annuler</button>
   </p>
+
+  <div id="plan-panel" hidden>
+    <h3>Plans topographiques</h3>
+    <input id="plan-file" type="file" accept="image/*">
+    <img id="plan-preview" alt="Aperçu du plan" hidden>
+    <p id="plan-hint"></p>
+    <ul id="plan-points"></ul>
+    <button id="btn-plan-georef" type="button" hidden>Géoréférencer</button>
+    <h4>Plans enregistrés</h4>
+    <ul id="plan-list" class="item-list"></ul>
+    <div class="dialog-actions">
+      <button id="btn-plan-close" type="button">Fermer</button>
+    </div>
+  </div>
 
   <dialog id="plant-dialog">
     <form id="plant-form">
@@ -219,7 +234,7 @@
   </dialog>
 
   <script src="assets/leaflet/leaflet.js"></script>
-  <script src="js/db.js?v=20270101-1541"></script>
-  <script src="js/app.js?v=20270101-1541"></script>
+  <script src="js/db.js?v=20270101-1558"></script>
+  <script src="js/app.js?v=20270101-1558"></script>
 </body>
 </html>

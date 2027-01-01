@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const STORES = ['plants', 'works', 'paths', 'zones', 'species', 'optypes'];
+const STORES = ['plants', 'works', 'paths', 'zones', 'species', 'optypes', 'plans'];
 
 contextBridge.exposeInMainWorld('__pulpoDesktop', {
   db: {

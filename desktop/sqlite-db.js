@@ -1,7 +1,7 @@
 const fs = require('fs');
 const initSqlJs = require('sql.js');
 
-const STORES = ['plants', 'works', 'paths', 'zones', 'species', 'optypes'];
+const STORES = ['plants', 'works', 'paths', 'zones', 'species', 'optypes', 'plans'];
 
 function checkStore(store) {
   if (!STORES.includes(store)) {
