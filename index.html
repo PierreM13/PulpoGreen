@@ -6,7 +6,7 @@
   <title>PulpoGreen — Entretien du jardin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="assets/leaflet/leaflet.css">
-  <link rel="stylesheet" href="css/styles.css?v=20270102-1144">
+  <link rel="stylesheet" href="css/styles.css?v=20270102-1331">
 </head>
 <body>
   <header class="app-header">
@@ -181,9 +181,13 @@
       <label>Commentaire
         <textarea id="plant-comment" rows="2"></textarea>
       </label>
-      <label>Photo
-        <input id="plant-photo" type="file" accept="image/*" capture="environment">
-      </label>
+      <p>Photo</p>
+      <div class="photo-choice">
+        <button id="btn-plant-photo-camera" type="button">📷 Prendre une photo</button>
+        <button id="btn-plant-photo-gallery" type="button">📁 Galerie</button>
+      </div>
+      <input id="plant-photo-camera" type="file" accept="image/*" capture="environment" hidden>
+      <input id="plant-photo-gallery" type="file" accept="image/*" hidden>
       <img id="plant-photo-preview" alt="Aperçu de la plante" hidden>
       <button id="btn-remove-plant-photo" type="button" hidden>Retirer la photo</button>
       <p>Position : <strong id="plant-position">Non définie (facultatif)</strong></p>
@@ -252,7 +256,7 @@
   </dialog>
 
   <script src="assets/leaflet/leaflet.js"></script>
-  <script src="js/db.js?v=20270102-1144"></script>
-  <script src="js/app.js?v=20270102-1144"></script>
+  <script src="js/db.js?v=20270102-1331"></script>
+  <script src="js/app.js?v=20270102-1331"></script>
 </body>
 </html>

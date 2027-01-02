@@ -550,3 +550,9 @@ dialog img {
   padding: 0.2rem 0.4rem;
   color: var(--green-dark);
 }
+
+.photo-choice {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
