@@ -388,8 +388,12 @@ function planPictoHtml(size) {
   return pictoEmoji('🗺️', size);
 }
 
-function dialogHeaderHtml(pictoHtml, titleHtml) {
-  return `<div class="dialog-header"><span class="dialog-picto">${pictoHtml}</span><div class="dialog-title">${titleHtml}</div></div>`;
+function dialogHeaderHtml(pictoHtml, titleHtml, closeId = null) {
+  const picto = pictoHtml ? `<span class="dialog-picto">${pictoHtml}</span>` : '';
+  const close = closeId
+    ? `<button type="button" id="${closeId}" class="dialog-close-x" aria-label="Fermer">✕</button>`
+    : '';
+  return `<div class="dialog-header">${picto}<div class="dialog-title">${titleHtml}</div>${close}</div>`;
 }
 
 function renderMap() {
@@ -1366,7 +1370,7 @@ function openPlantDetail(plantId) {
     .sort((a, b) => b.date.localeCompare(a.date));
   const content = $('plant-detail-content');
   content.innerHTML = `
-    ${dialogHeaderHtml(plantPictoHtml(plant, 48), `<h2>${esc(plant.name)}</h2>${plant.species ? `<p class="dialog-subtitle">${esc(plant.species)}</p>` : ''}`)}
+    ${dialogHeaderHtml(plant.photo ? '' : plantPictoHtml(plant, 48), `<h2>${esc(plant.name)}</h2>${plant.species ? `<p class="dialog-subtitle">${esc(plant.species)}</p>` : ''}`, 'detail-close')}
     ${plant.photo ? `<img class="detail-photo" src="${plant.photo}" alt="Photo de ${esc(plant.name)}">` : ''}
     <div class="dialog-info">
       <p>${zone ? `Zone : <strong>${esc(zone.name)}</strong>` : 'Sans zone'}</p>
@@ -1377,7 +1381,6 @@ function openPlantDetail(plantId) {
       <button type="button" id="detail-add-work">＋ Opération</button>
       <button type="button" id="detail-edit">Modifier</button>
       <button type="button" id="detail-delete" class="danger">Supprimer</button>
-      <button type="button" id="detail-close">Fermer</button>
     </div>
     <h3>Historique des opérations</h3>
     <div id="work-list">
@@ -1514,7 +1517,7 @@ function openPlantDialog(plant = null) {
   state.pendingPlantPhoto = plant && plant.photo ? plant.photo : null;
   state.pickedPosition = plant && plant.lat != null && plant.lng != null ? [plant.lat, plant.lng] : null;
   $('plant-dialog-title').textContent = plant ? 'Modifier la plante' : 'Nouvelle plante';
-  $('plant-dialog-picto').innerHTML = plantPictoHtml(plant || {}, 48);
+  $('plant-dialog-picto').innerHTML = plant && plant.photo ? '' : plantPictoHtml(plant || {}, 48);
   $('plant-name').value = plant ? plant.name : '';
   let speciesOptions = '<option value="">— Espèce —</option>'
     + state.species.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
