@@ -1988,16 +1988,22 @@ function bindEvents() {
 
   $('btn-remove-plant-photo').addEventListener('click', () => {
     state.pendingPlantPhoto = null;
-    $('plant-photo').value = '';
+    $('plant-photo-camera').value = '';
+    $('plant-photo-gallery').value = '';
     updatePlantPhotoPreview();
   });
 
-  $('plant-photo').addEventListener('change', async (event) => {
+  const onPlantPhotoSelected = async (event) => {
     const file = event.target.files[0];
     if (!file) return;
     state.pendingPlantPhoto = await readPhoto(file);
+    event.target.value = '';
     updatePlantPhotoPreview();
-  });
+  };
+  $('plant-photo-camera').addEventListener('change', onPlantPhotoSelected);
+  $('plant-photo-gallery').addEventListener('change', onPlantPhotoSelected);
+  $('btn-plant-photo-camera').addEventListener('click', () => $('plant-photo-camera').click());
+  $('btn-plant-photo-gallery').addEventListener('click', () => $('plant-photo-gallery').click());
 
   $('work-date').addEventListener('change', updateWorkSeasonInfo);
   $('work-type').addEventListener('change', updateWorkDialogPicto);
