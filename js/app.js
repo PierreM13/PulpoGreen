@@ -346,6 +346,52 @@ function speciesOf(plant) {
     || state.species.find((s) => s.name === plant.species);
 }
 
+const OP_TYPE_ICONS = {
+  Arrosage: '💧',
+  Taille: '✂️',
+  Binage: '⛏️',
+  'Bouillie bordelaise': '🧪',
+  Plantation: '🌱',
+  Récolte: '🧺',
+  Traitement: '🧪',
+  Autre: '🔧',
+};
+
+function opIcon(type) {
+  return OP_TYPE_ICONS[type] || '🔧';
+}
+
+function pictoImg(src, size) {
+  return `<img class="picto" style="width:${size}px;height:${size}px" src="${src}" alt="">`;
+}
+
+function pictoEmoji(emoji, size) {
+  return `<span class="picto-emoji" style="font-size:${Math.round(size * 0.6)}px">${emoji}</span>`;
+}
+
+function plantPictoHtml(plant, size) {
+  if (plant && plant.photo) return pictoImg(plant.photo, size);
+  const sp = plant ? speciesOf(plant) : null;
+  if (sp && sp.pictogram) return pictoImg(sp.pictogram, size);
+  return pictoEmoji('🌿', size);
+}
+
+function zonePictoHtml(size) {
+  return pictoEmoji('📐', size);
+}
+
+function pathPictoHtml(size) {
+  return pictoEmoji('🛤️', size);
+}
+
+function planPictoHtml(size) {
+  return pictoEmoji('🗺️', size);
+}
+
+function dialogHeaderHtml(pictoHtml, titleHtml) {
+  return `<div class="dialog-header"><span class="dialog-picto">${pictoHtml}</span><div class="dialog-title">${titleHtml}</div></div>`;
+}
+
 function renderMap() {
   zoneLayer.clearLayers();
   plantLayer.clearLayers();
@@ -462,7 +508,7 @@ function renderOperations() {
         await loadData();
       });
       const span = document.createElement('span');
-      span.innerHTML = `<strong>${esc(op.type)}</strong> — ${esc(plant ? plant.name : 'Plante supprimée')}<br><small>${formatDate(op.date)}${op.note ? ` — ${esc(op.note)}` : ''}</small>`;
+      span.innerHTML = `<span class="op-icon">${opIcon(op.type)}</span> <strong>${esc(op.type)}</strong> — ${esc(plant ? plant.name : 'Plante supprimée')}<br><small>${formatDate(op.date)}${op.note ? ` — ${esc(op.note)}` : ''}</small>`;
       li.append(checkbox, span);
       li.addEventListener('click', () => {
         if (state.plants.some((p) => p.id === op.plantId)) openPlantDetail(op.plantId);
@@ -987,8 +1033,7 @@ function renderPlants() {
   for (const plant of plants) {
     const zone = state.zones.find((z) => z.id === plant.zoneId);
     const li = document.createElement('li');
-    li.innerHTML = `
-      ${plant.photo ? `<img src="${plant.photo}" alt="">` : ''}
+    li.innerHTML = `${plantPictoHtml(plant, 40)}
       <span><strong>${esc(plant.name)}</strong>${plant.species ? `<br><small>${esc(plant.species)}</small>` : ''}${zone ? `<br><small>Zone : ${esc(zone.name)}</small>` : ''}</span>`;
     li.addEventListener('click', () => openPlantDetail(plant.id));
     list.appendChild(li);
@@ -1007,6 +1052,7 @@ function renderZoneList() {
   for (const zone of state.zones) {
     const count = state.plants.filter((p) => p.zoneId === zone.id).length;
     const li = document.createElement('li');
+    li.innerHTML = `<span class="list-picto">${zonePictoHtml(20)}</span>`;
     const label = document.createElement('span');
     label.textContent = `${zone.name} — ${count} plante${count > 1 ? 's' : ''}`;
     label.addEventListener('click', () => {
@@ -1040,6 +1086,7 @@ function renderPathList() {
   }
   for (const path of state.paths) {
     const li = document.createElement('li');
+    li.innerHTML = `<span class="list-picto">${pathPictoHtml(20)}</span>`;
     const label = document.createElement('span');
     label.textContent = `${path.name} (${path.points.length} points)`;
     label.addEventListener('click', () => {
@@ -1129,6 +1176,7 @@ function renderPlanList() {
   const visibleId = localStorage.getItem(VISIBLE_PLAN_KEY);
   for (const plan of state.plans) {
     const li = document.createElement('li');
+    li.innerHTML = `<span class="list-picto">${planPictoHtml(20)}</span>`;
     const label = document.createElement('span');
     label.textContent = plan.name;
     const toggle = document.createElement('button');
@@ -1318,28 +1366,27 @@ function openPlantDetail(plantId) {
     .sort((a, b) => b.date.localeCompare(a.date));
   const content = $('plant-detail-content');
   content.innerHTML = `
-    <h2>${esc(plant.name)}</h2>
-    ${plant.species ? `<p><em>${esc(plant.species)}</em></p>` : ''}
+    ${dialogHeaderHtml(plantPictoHtml(plant, 48), `<h2>${esc(plant.name)}</h2>${plant.species ? `<p class="dialog-subtitle">${esc(plant.species)}</p>` : ''}`)}
     ${plant.photo ? `<img class="detail-photo" src="${plant.photo}" alt="Photo de ${esc(plant.name)}">` : ''}
-    <p>${zone ? `Zone : <strong>${esc(zone.name)}</strong>` : 'Sans zone'}</p>
-    ${plant.comment ? `<p>${esc(plant.comment)}</p>` : ''}
-    <p><small>Position : ${plant.lat != null && plant.lng != null ? `${plant.lat.toFixed(5)}, ${plant.lng.toFixed(5)}` : 'non définie'}</small></p>
+    <div class="dialog-info">
+      <p>${zone ? `Zone : <strong>${esc(zone.name)}</strong>` : 'Sans zone'}</p>
+      ${plant.comment ? `<p>${esc(plant.comment)}</p>` : ''}
+      <p><small>Position : ${plant.lat != null && plant.lng != null ? `${plant.lat.toFixed(5)}, ${plant.lng.toFixed(5)}` : 'non définie'}</small></p>
+    </div>
     <div class="dialog-actions">
-      <button type="button" id="detail-add-work">Ajouter une opération</button>
+      <button type="button" id="detail-add-work">＋ Opération</button>
       <button type="button" id="detail-edit">Modifier</button>
       <button type="button" id="detail-delete" class="danger">Supprimer</button>
+      <button type="button" id="detail-close">Fermer</button>
     </div>
     <h3>Historique des opérations</h3>
     <div id="work-list">
       ${works.length === 0 ? '<p>Aucune opération enregistrée.</p>' : works.map((w) => `
         <div class="work-item">
-          <strong>${esc(w.type)}</strong> — ${formatDate(w.date)} (${esc(w.season || seasonOfDate(w.date))})
-          ${w.note ? `<br>${esc(w.note)}` : ''}
-          ${w.photo ? `<img src="${w.photo}" alt="Photo : ${esc(w.type)}">` : ''}
+          <span class="op-icon">${opIcon(w.type)}</span>
+          <span><strong>${esc(w.type)}</strong> — ${formatDate(w.date)} (${esc(w.season || seasonOfDate(w.date))})${w.done ? ' ✅' : ''}
+          ${w.note ? `<br>${esc(w.note)}` : ''}</span>
         </div>`).join('')}
-    </div>
-    <div class="dialog-actions">
-      <button type="button" id="detail-close">Fermer</button>
     </div>`;
   $('plant-detail-dialog').showModal();
   $('detail-close').addEventListener('click', () => $('plant-detail-dialog').close());
@@ -1467,6 +1514,7 @@ function openPlantDialog(plant = null) {
   state.pendingPlantPhoto = plant && plant.photo ? plant.photo : null;
   state.pickedPosition = plant && plant.lat != null && plant.lng != null ? [plant.lat, plant.lng] : null;
   $('plant-dialog-title').textContent = plant ? 'Modifier la plante' : 'Nouvelle plante';
+  $('plant-dialog-picto').innerHTML = plantPictoHtml(plant || {}, 48);
   $('plant-name').value = plant ? plant.name : '';
   let speciesOptions = '<option value="">— Espèce —</option>'
     + state.species.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
@@ -1499,6 +1547,11 @@ function updateWorkSeasonInfo() {
     : '';
 }
 
+function updateWorkDialogPicto() {
+  const type = $('work-type').value;
+  $('work-dialog-picto').innerHTML = pictoEmoji(opIcon(type), 48);
+}
+
 function openWorkDialog(plant = null) {
   $('work-form').reset();
   $('work-plant').innerHTML = state.plants
@@ -1511,6 +1564,7 @@ function openWorkDialog(plant = null) {
     .map((t) => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('');
   $('work-date').valueAsDate = new Date();
   updateWorkSeasonInfo();
+  updateWorkDialogPicto();
   $('work-dialog').showModal();
 }
 
@@ -1943,6 +1997,7 @@ function bindEvents() {
   });
 
   $('work-date').addEventListener('change', updateWorkSeasonInfo);
+  $('work-type').addEventListener('change', updateWorkDialogPicto);
 
   $('group-operations').addEventListener('change', (event) => {
     setGroupBy(event.target.value);
