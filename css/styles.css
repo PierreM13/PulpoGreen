@@ -468,3 +468,72 @@ dialog img {
   margin-top: 0.2rem;
   flex: 0 0 auto;
 }
+
+/* Fiches harmonisées : en-têtes, pictos, actions compactes */
+.dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.dialog-picto {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.picto {
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.item-list .picto {
+  object-fit: contain;
+}
+
+.picto-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.dialog-subtitle {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #666;
+}
+
+.dialog-info p {
+  margin: 0.15rem 0;
+}
+
+.dialog-actions {
+  align-items: center;
+}
+
+.dialog-actions button {
+  padding: 0.35rem 0.7rem;
+}
+
+#plant-detail-content .dialog-actions .danger {
+  order: -1;
+  margin-right: auto;
+}
+
+.item-list .list-picto {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+}
+
+.work-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.op-icon {
+  flex: 0 0 auto;
+}

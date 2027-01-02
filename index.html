@@ -6,7 +6,7 @@
   <title>PulpoGreen — Entretien du jardin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="assets/leaflet/leaflet.css">
-  <link rel="stylesheet" href="css/styles.css?v=20270102-1058">
+  <link rel="stylesheet" href="css/styles.css?v=20270102-1106">
 </head>
 <body>
   <header class="app-header">
@@ -166,7 +166,7 @@
 
   <dialog id="plant-dialog">
     <form id="plant-form">
-      <h2 id="plant-dialog-title">Nouvelle plante</h2>
+      <div class="dialog-header"><span class="dialog-picto" id="plant-dialog-picto"></span><h2 id="plant-dialog-title">Nouvelle plante</h2></div>
       <label>Nom
         <input id="plant-name" name="name" type="text" required>
       </label>
@@ -188,8 +188,8 @@
       <button id="btn-remove-plant-photo" type="button" hidden>Retirer la photo</button>
       <p>Position : <strong id="plant-position">Non définie (facultatif)</strong></p>
       <div class="dialog-actions">
-        <button id="btn-plant-my-position" type="button">Ma position (GPS)</button>
-        <button id="btn-plant-pick-map" type="button">Choisir sur la carte</button>
+        <button id="btn-plant-my-position" type="button">GPS</button>
+        <button id="btn-plant-pick-map" type="button">Carte</button>
       </div>
       <div class="dialog-actions">
         <button type="button" data-close>Annuler</button>
@@ -204,7 +204,7 @@
 
   <dialog id="work-dialog">
     <form id="work-form">
-      <h2 id="work-dialog-title">Nouvelle opération</h2>
+      <div class="dialog-header"><span class="dialog-picto" id="work-dialog-picto"></span><h2 id="work-dialog-title">Nouvelle opération</h2></div>
       <label>Plante
         <select id="work-plant" required></select>
       </label>
@@ -227,7 +227,7 @@
 
   <dialog id="zone-dialog">
     <form id="zone-form">
-      <h2>Enregistrer la zone</h2>
+      <div class="dialog-header"><span class="dialog-picto">📐</span><h2>Enregistrer la zone</h2></div>
       <label>Nom
         <input id="zone-name" type="text" required>
       </label>
@@ -240,7 +240,7 @@
 
   <dialog id="path-dialog">
     <form id="path-form">
-      <h2>Enregistrer le chemin</h2>
+      <div class="dialog-header"><span class="dialog-picto">🛤️</span><h2>Enregistrer le chemin</h2></div>
       <label>Nom
         <input id="path-name" type="text" required>
       </label>
@@ -252,7 +252,7 @@
   </dialog>
 
   <script src="assets/leaflet/leaflet.js"></script>
-  <script src="js/db.js?v=20270102-1058"></script>
-  <script src="js/app.js?v=20270102-1058"></script>
+  <script src="js/db.js?v=20270102-1106"></script>
+  <script src="js/app.js?v=20270102-1106"></script>
 </body>
 </html>
