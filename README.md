@@ -4,7 +4,7 @@ Webapp personnelle pour entretenir mon jardin.
 
 ## Fonctionnalités
 
-- **Journal des opérations** (page principale) : opérations liées aux plantes, **filtrables par zone, saison et mois**, groupées par **mois ou saison** (choix dans la page), avec type, date et commentaire ; **export Excel (.xlsx) de toutes les données** (textes UTF-8 natifs, accents préservés dans Excel et Google Sheets)
+- **Journal des opérations** (page principale) : opérations liées aux plantes, **filtrables par zone, saison, mois et millésime (année)**, groupées par **mois ou saison** ; **case Fait/À faire** par opération et **duplication annuelle** en un clic pour l année suivante (statut « À faire », sans doublon) ; **export Excel (.xlsx) de toutes les données** (textes UTF-8 natifs, accents préservés dans Excel et Google Sheets)
 - **Sauvegarde / restauration** (menu ☰) : export ZIP complet (classeur Excel de toutes les tables + photos et pictos) et import pour restaurer un backup
 - **Types d'opérations enrichissables** : liste déroulante (arrosage, taille, binage, bouillie bordelaise...) ; nouveaux types ajoutables dans **Référentiels**
 - **Référentiel d'espèces enrichissable** : pré-rempli avec **20 espèces méditerranéennes** (lavande, romarin, olivier, figuier...) chacune avec son **picto PNG** utilisé pour dessiner les plantes sur la carte ; nouvelles espèces ajoutables

@@ -6,7 +6,7 @@
   <title>PulpoGreen — Entretien du jardin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="assets/leaflet/leaflet.css">
-  <link rel="stylesheet" href="css/styles.css?v=20270102-1050">
+  <link rel="stylesheet" href="css/styles.css?v=20270102-1058">
 </head>
 <body>
   <header class="app-header">
@@ -27,6 +27,7 @@
     <div id="view-operations" class="view page">
       <section>
         <h2>Opérations <span class="section-actions">
+          <button id="btn-duplicate-year" type="button" class="section-btn" title="Duplication annuelle des opérations">⧉ Dupliquer</button>
           <button id="btn-export-xlsx" type="button" class="section-btn" title="Exporter toutes les données au format Excel (.xlsx)">⬇ Excel</button>
           <button id="btn-add-work" type="button" class="section-btn">＋ Ajouter</button>
         </span></h2>
@@ -55,6 +56,9 @@
             <option value="9">Oct.</option>
             <option value="10">Nov.</option>
             <option value="11">Déc.</option>
+          </select>
+          <select id="filter-op-year" title="Filtrer par millésime">
+            <option value="">Année</option>
           </select>
           <select id="group-operations" title="Grouper les opérations">
             <option value="month">Par mois</option>
@@ -248,7 +252,7 @@
   </dialog>
 
   <script src="assets/leaflet/leaflet.js"></script>
-  <script src="js/db.js?v=20270102-1050"></script>
-  <script src="js/app.js?v=20270102-1050"></script>
+  <script src="js/db.js?v=20270102-1058"></script>
+  <script src="js/app.js?v=20270102-1058"></script>
 </body>
 </html>
