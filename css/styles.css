@@ -448,3 +448,23 @@ dialog img {
   border: 2px solid #fff;
   border-radius: 50%;
 }
+
+.filters-row {
+  flex-wrap: wrap;
+}
+
+#operations-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+#operations-list li.op-done > span {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.op-done-checkbox {
+  margin-top: 0.2rem;
+  flex: 0 0 auto;
+}

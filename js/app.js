@@ -380,6 +380,7 @@ const FILTER_LABELS = {
   'filter-op-zone': 'Zone',
   'filter-op-season': 'Saison',
   'filter-op-month': 'Mois',
+  'filter-op-year': 'Année',
 };
 
 function updateFilterStates() {
@@ -400,9 +401,11 @@ function getFilteredOperations() {
   const zoneFilter = $('filter-op-zone').value;
   const seasonFilter = $('filter-op-season').value;
   const monthFilter = $('filter-op-month').value;
+  const yearFilter = $('filter-op-year').value;
   return state.works.filter((op) => {
     if (seasonFilter && seasonOfDate(op.date) !== seasonFilter) return false;
     if (monthFilter !== '' && new Date(`${op.date}T00:00:00`).getMonth() !== Number(monthFilter)) return false;
+    if (yearFilter !== '' && new Date(`${op.date}T00:00:00`).getFullYear() !== Number(yearFilter)) return false;
     if (zoneFilter) {
       const plant = state.plants.find((p) => p.id === op.plantId);
       if (!plant) return false;
@@ -446,9 +449,21 @@ function renderOperations() {
     for (const op of groupOps) {
       const plant = state.plants.find((p) => p.id === op.plantId);
       const li = document.createElement('li');
-      li.innerHTML = `
-        <span><strong>${esc(op.type)}</strong> — ${esc(plant ? plant.name : 'Plante supprimée')}<br>
-        <small>${formatDate(op.date)}${op.note ? ` — ${esc(op.note)}` : ''}</small></span>`;
+      if (op.done) li.classList.add('op-done');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = !!op.done;
+      checkbox.className = 'op-done-checkbox';
+      checkbox.title = op.done ? 'Marquer À faire' : 'Marquer Fait';
+      checkbox.addEventListener('click', (event) => event.stopPropagation());
+      checkbox.addEventListener('change', async () => {
+        op.done = checkbox.checked;
+        await PulpoDB.put('works', op);
+        await loadData();
+      });
+      const span = document.createElement('span');
+      span.innerHTML = `<strong>${esc(op.type)}</strong> — ${esc(plant ? plant.name : 'Plante supprimée')}<br><small>${formatDate(op.date)}${op.note ? ` — ${esc(op.note)}` : ''}</small>`;
+      li.append(checkbox, span);
       li.addEventListener('click', () => {
         if (state.plants.some((p) => p.id === op.plantId)) openPlantDetail(op.plantId);
       });
@@ -606,8 +621,8 @@ function workbookSheets(refs) {
     {
       name: 'Opérations',
       rows: [
-        ['ID', 'PlanteID', 'Type', 'Date', 'Saison', 'Commentaire', 'CreéeLe'],
-        ...allOps.map((op) => [op.id, op.plantId, op.type, op.date, op.season || seasonOfDate(op.date), op.note || '', op.createdAt || '']),
+        ['ID', 'PlanteID', 'Type', 'Date', 'Saison', 'Commentaire', 'Fait', 'OrigineID', 'CreéeLe'],
+        ...allOps.map((op) => [op.id, op.plantId, op.type, op.date, op.season || seasonOfDate(op.date), op.note || '', op.done ? 'Oui' : 'Non', op.originId || '', op.createdAt || '']),
       ],
     },
     {
@@ -882,6 +897,8 @@ async function restoreBackup(bytes) {
     date: r['Date'],
     season: r['Saison'],
     note: r['Commentaire'] || '',
+    done: r['Fait'] === 'Oui',
+    originId: r['OrigineID'] || null,
     createdAt: r['CreéeLe'] || new Date().toISOString(),
   }));
   const zones = rowsToObjects(sheets['Zones']).map((r) => ({
@@ -938,6 +955,15 @@ function renderOpZoneFilter() {
   select.innerHTML = '<option value="">Zone</option>'
     + state.zones.map((z) => `<option value="${z.id}">${esc(z.name)}</option>`).join('')
     + '<option value="none">Sans zone</option>';
+  select.value = [...select.options].some((o) => o.value === current) ? current : '';
+}
+
+function renderOpYearFilter() {
+  const select = $('filter-op-year');
+  const current = select.value;
+  const years = [...new Set(state.works.map((w) => new Date(`${w.date}T00:00:00`).getFullYear()))].sort((a, b) => b - a);
+  select.innerHTML = '<option value="">Année</option>'
+    + years.map((y) => `<option value="${y}">${y}</option>`).join('');
   select.value = [...select.options].some((o) => o.value === current) ? current : '';
 }
 
@@ -1410,6 +1436,7 @@ async function loadData() {
   await migrateReferentials();
   renderMap();
   renderOpZoneFilter();
+  renderOpYearFilter();
   renderOperations();
   renderZoneFilter();
   renderPlants();
@@ -1418,6 +1445,7 @@ async function loadData() {
   renderOptypes();
   renderSpecies();
   renderPlanList();
+  $('btn-duplicate-year').textContent = `⧉ → ${new Date().getFullYear() + 1}`;
 }
 
 function updatePlantPhotoPreview() {
@@ -1675,6 +1703,44 @@ async function saveWork(event) {
   openPlantDetail(work.plantId);
 }
 
+async function duplicateOperationsToNextYear() {
+  const currentYear = new Date().getFullYear();
+  const targetYear = currentYear + 1;
+  const sources = state.works.filter((w) => new Date(`${w.date}T00:00:00`).getFullYear() === currentYear);
+  if (sources.length === 0) {
+    alert(`Aucune opération en ${currentYear} à dupliquer.`);
+    return;
+  }
+  const toCreate = [];
+  for (const src of sources) {
+    const already = state.works.some((w) => w.originId === src.id && new Date(`${w.date}T00:00:00`).getFullYear() === targetYear);
+    if (already) continue;
+    const d = new Date(`${src.date}T00:00:00`);
+    d.setFullYear(targetYear);
+    const iso = `${targetYear}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    toCreate.push({
+      id: crypto.randomUUID(),
+      plantId: src.plantId,
+      type: src.type,
+      date: iso,
+      season: seasonOfDate(iso),
+      note: src.note || '',
+      done: false,
+      originId: src.id,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  if (toCreate.length === 0) {
+    alert(`Les opérations de ${currentYear} sont déjà dupliquées pour ${targetYear}.`);
+    return;
+  }
+  if (!confirm(`Dupliquer ${toCreate.length} opération(s) de ${currentYear} vers ${targetYear} (statut « À faire ») ?`)) return;
+  for (const w of toCreate) {
+    await PulpoDB.put('works', w);
+  }
+  await loadData();
+}
+
 async function saveZone(event) {
   event.preventDefault();
   const zone = {
@@ -1885,6 +1951,8 @@ function bindEvents() {
   $('filter-op-zone').addEventListener('change', renderOperations);
   $('filter-op-season').addEventListener('change', renderOperations);
   $('filter-op-month').addEventListener('change', renderOperations);
+  $('filter-op-year').addEventListener('change', renderOperations);
+  $('btn-duplicate-year').addEventListener('click', duplicateOperationsToNextYear);
   $('btn-reset-filters').addEventListener('click', () => {
     for (const id of Object.keys(FILTER_LABELS)) {
       $(id).value = '';
