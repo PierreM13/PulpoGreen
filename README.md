@@ -11,7 +11,7 @@ Webapp personnelle pour entretenir mon jardin.
 - **Plantes** : fiche avec nom, espèce (référentiel), zone (facultative), position GPS ou carte (facultative), commentaire (facultatif), photo ; liste filtrable par zone
 - **Zones & chemins** : zones dessinées sur la carte avec rattachement des plantes, allées traçables, **édition des nœuds des zones et des chemins** (déplacement, ajout, enregistrer/annuler) avec barre d'édition compacte en bas d'écran
 - **Carte du jardin** via le menu ☰ : zoom automatique sur la dernière zone travaillée à la réouverture, **fond plan ou photo aérienne** (Esri, commutation par bouton, choix mémorisé)
-- **Fiches harmonisées** : en-tête avec picto sur chaque dialogue (photo de la plante, picto PNG de l espece, emoji de secours 🌿 / 📐 / 🛤️ / 🗺️), barre d actions unique et compacte sur la fiche plante, icône de type sur chaque opération, pictos dans toutes les listes
+- **Fiches harmonisées** : en-tête avec picto sur chaque dialogue (picto PNG de l espece ou emoji de secours 🌿 / 📐 / 🛤️ / 🗺️, affiché uniquement si la plante n a pas de photo pour éviter le doublon), fermeture par croix ✕ en haut à droite de la fiche, barre d actions unique et compacte en bas (＋ Opération / Modifier / Supprimer), icône de type sur chaque opération, pictos dans toutes les listes
 - **Plans topographiques géoréférencés** : importez un plan (relevé topo) et calez-le sur la carte en **2 points de recalage** pour le superposer aligné avec la réalité ; image agrandissable avec zoom, points recalables individuellement, marqueur déplaçable sur la carte ; affichage/masquage/suppression, inclus dans les sauvegardes
 
 ## Stack technique
