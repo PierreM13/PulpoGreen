@@ -6,7 +6,7 @@
   <title>PulpoGreen — Entretien du jardin</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="stylesheet" href="assets/leaflet/leaflet.css">
-  <link rel="stylesheet" href="css/styles.css?v=20270102-1331">
+  <link rel="stylesheet" href="css/styles.css?v=20270102-1335">
 </head>
 <body>
   <header class="app-header">
@@ -242,6 +242,22 @@
     </form>
   </dialog>
 
+  <dialog id="zone-photo-dialog">
+    <div id="zone-photo-content">
+      <div class="dialog-header"><span class="dialog-picto" id="zone-photo-header-picto">📐</span><h2 id="zone-photo-title">Photo de la zone</h2><button type="button" id="zone-photo-close" class="dialog-close-x" aria-label="Fermer">✕</button></div>
+      <img id="zone-photo-preview" alt="Aperçu de la zone" hidden>
+      <div class="photo-choice">
+        <button id="btn-zone-photo-camera" type="button">📷 Prendre une photo</button>
+        <button id="btn-zone-photo-gallery" type="button">📁 Galerie</button>
+      </div>
+      <input id="zone-photo-camera" type="file" accept="image/*" capture="environment" hidden>
+      <input id="zone-photo-gallery" type="file" accept="image/*" hidden>
+      <div class="dialog-actions">
+        <button id="btn-zone-photo-remove" type="button" hidden>Retirer la photo</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="path-dialog">
     <form id="path-form">
       <div class="dialog-header"><span class="dialog-picto">🛤️</span><h2>Enregistrer le chemin</h2></div>
@@ -256,7 +272,7 @@
   </dialog>
 
   <script src="assets/leaflet/leaflet.js"></script>
-  <script src="js/db.js?v=20270102-1331"></script>
-  <script src="js/app.js?v=20270102-1331"></script>
+  <script src="js/db.js?v=20270102-1335"></script>
+  <script src="js/app.js?v=20270102-1335"></script>
 </body>
 </html>

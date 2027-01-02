@@ -376,7 +376,8 @@ function plantPictoHtml(plant, size) {
   return pictoEmoji('🌿', size);
 }
 
-function zonePictoHtml(size) {
+function zonePictoHtml(zone, size) {
+  if (zone && zone.photo) return pictoImg(zone.photo, size);
   return pictoEmoji('📐', size);
 }
 
@@ -688,8 +689,8 @@ function workbookSheets(refs) {
     {
       name: 'Zones',
       rows: [
-        ['ID', 'Nom', 'Points', 'CreéeLe'],
-        ...state.zones.map((z) => [z.id, z.name, JSON.stringify(z.points), z.createdAt || '']),
+        ['ID', 'Nom', 'Points', 'Photo', 'CreéeLe'],
+        ...state.zones.map((z) => [z.id, z.name, JSON.stringify(z.points), refs ? (refs.zonePhotoRefs.get(z.id) || '') : '', z.createdAt || '']),
       ],
     },
     {
@@ -796,6 +797,7 @@ function collectMedia() {
   const photoRefs = new Map();
   const pictoRefs = new Map();
   const planRefs = new Map();
+  const zonePhotoRefs = new Map();
   for (const plant of state.plants) {
     if (!plant.photo) continue;
     const { bytes, mime } = dataUrlToBytes(plant.photo);
@@ -821,7 +823,14 @@ function collectMedia() {
     media.push({ path: `media/plans/${fileName}`, bytes });
     planRefs.set(plan.id, fileName);
   }
-  return { media, photoRefs, pictoRefs, planRefs };
+  for (const zone of state.zones) {
+    if (!zone.photo) continue;
+    const { bytes, mime } = dataUrlToBytes(zone.photo);
+    const fileName = `${zone.id}.${mime.includes('png') ? 'png' : 'jpg'}`;
+    media.push({ path: `media/zone-photos/${fileName}`, bytes });
+    zonePhotoRefs.set(zone.id, fileName);
+  }
+  return { media, photoRefs, pictoRefs, planRefs, zonePhotoRefs };
 }
 
 function buildBackupBytes() {
@@ -952,7 +961,11 @@ async function restoreBackup(bytes) {
     createdAt: r['CreéeLe'] || new Date().toISOString(),
   }));
   const zones = rowsToObjects(sheets['Zones']).map((r) => ({
-    id: r['ID'], name: r['Nom'], points: JSON.parse(r['Points']), createdAt: r['CreéeLe'] || new Date().toISOString(),
+    id: r['ID'],
+    name: r['Nom'],
+    points: JSON.parse(r['Points']),
+    photo: r['Photo'] ? mediaUrl(`media/zone-photos/${r['Photo']}`, mediaMime(r['Photo'])) : null,
+    createdAt: r['CreéeLe'] || new Date().toISOString(),
   }));
   const paths = rowsToObjects(sheets['Chemins']).map((r) => ({
     id: r['ID'], name: r['Nom'], points: JSON.parse(r['Points']), createdAt: r['CreéeLe'] || new Date().toISOString(),
@@ -1056,7 +1069,7 @@ function renderZoneList() {
   for (const zone of state.zones) {
     const count = state.plants.filter((p) => p.zoneId === zone.id).length;
     const li = document.createElement('li');
-    li.innerHTML = `<span class="list-picto">${zonePictoHtml(20)}</span>`;
+    li.innerHTML = `<span class="list-picto">${zonePictoHtml(zone, 20)}</span>`;
     const label = document.createElement('span');
     label.textContent = `${zone.name} — ${count} plante${count > 1 ? 's' : ''}`;
     label.addEventListener('click', () => {
@@ -1064,6 +1077,11 @@ function renderZoneList() {
       showView('map');
       map.fitBounds(L.polygon(zone.points).getBounds(), { padding: [20, 20], maxZoom: 18 });
     });
+    const photo = document.createElement('button');
+    photo.type = 'button';
+    photo.className = 'item-actions';
+    photo.textContent = '📷 Photo';
+    photo.addEventListener('click', () => openZonePhotoDialog(zone));
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'item-actions';
@@ -1074,9 +1092,25 @@ function renderZoneList() {
     remove.className = 'item-actions';
     remove.textContent = 'Supprimer';
     remove.addEventListener('click', () => deleteZone(zone));
-    li.append(label, edit, remove);
+    li.append(label, photo, edit, remove);
     list.appendChild(li);
   }
+}
+
+function updateZonePhotoPreview() {
+  const zone = state.zones.find((z) => z.id === state.currentZonePhotoId);
+  const photo = zone ? zone.photo : null;
+  $('zone-photo-preview').hidden = !photo;
+  if (photo) $('zone-photo-preview').src = photo;
+  $('btn-zone-photo-remove').hidden = !photo;
+  $('zone-photo-header-picto').innerHTML = photo ? '' : '📐';
+}
+
+function openZonePhotoDialog(zone) {
+  state.currentZonePhotoId = zone.id;
+  $('zone-photo-title').textContent = `Photo — ${zone.name}`;
+  updateZonePhotoPreview();
+  $('zone-photo-dialog').showModal();
 }
 
 function renderPathList() {
@@ -2004,6 +2038,33 @@ function bindEvents() {
   $('plant-photo-gallery').addEventListener('change', onPlantPhotoSelected);
   $('btn-plant-photo-camera').addEventListener('click', () => $('plant-photo-camera').click());
   $('btn-plant-photo-gallery').addEventListener('click', () => $('plant-photo-gallery').click());
+
+  $('zone-photo-close').addEventListener('click', () => $('zone-photo-dialog').close());
+  const onZonePhotoSelected = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const zone = state.zones.find((z) => z.id === state.currentZonePhotoId);
+    if (!zone) return;
+    zone.photo = await readPhoto(file);
+    event.target.value = '';
+    await PulpoDB.put('zones', zone);
+    updateZonePhotoPreview();
+    renderZoneList();
+  };
+  $('zone-photo-camera').addEventListener('change', onZonePhotoSelected);
+  $('zone-photo-gallery').addEventListener('change', onZonePhotoSelected);
+  $('btn-zone-photo-camera').addEventListener('click', () => $('zone-photo-camera').click());
+  $('btn-zone-photo-gallery').addEventListener('click', () => $('zone-photo-gallery').click());
+  $('btn-zone-photo-remove').addEventListener('click', async () => {
+    const zone = state.zones.find((z) => z.id === state.currentZonePhotoId);
+    if (!zone) return;
+    zone.photo = null;
+    await PulpoDB.put('zones', zone);
+    $('zone-photo-camera').value = '';
+    $('zone-photo-gallery').value = '';
+    updateZonePhotoPreview();
+    renderZoneList();
+  });
 
   $('work-date').addEventListener('change', updateWorkSeasonInfo);
   $('work-type').addEventListener('change', updateWorkDialogPicto);
